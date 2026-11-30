@@ -22,7 +22,8 @@ import {
   type KeyReach,
   type MapField,
   MAPS,
-  PERMISSIONS,
+  GRANTABLE_PERMISSIONS,
+  permissionsForWrite,
   type PresetId,
   presetReach,
   PRESETS,
@@ -85,7 +86,7 @@ function ReachFields({
         error={errors.permissions}
         onChange={() => onEdit('permissions')}
       >
-        {PERMISSIONS.map((permission) => (
+        {GRANTABLE_PERMISSIONS.map((permission) => (
           <Form.TagPicker.Item
             key={permission.name}
             value={permission.name}
@@ -162,6 +163,7 @@ export function CreateKeyForm({ creator, onCreated }: { creator: ApiKey; onCreat
       const read = reachFromForm(values);
       if ('errors' in read) Object.assign(found, read.errors);
       reach = 'reach' in read ? read.reach : {};
+      reach.permissions = permissionsForWrite(reach.permissions, undefined);
       if (reach.sources?.includes(source)) {
         found.sources = 'A key writes as its own source already; claim only others';
       }
@@ -277,6 +279,9 @@ export function EditKeyForm({ apiKey, onSaved }: { apiKey: ApiKey; onSaved: () =
       MAPS.map((map) => [map.field, formatMap(apiKey[map.field] as Record<string, string>)]),
     );
     const read = reachFromForm(values, started);
+    if ('reach' in read) {
+      read.reach.permissions = permissionsForWrite(read.reach.permissions, apiKey.permissions);
+    }
     if (!('errors' in read) && read.reach.sources?.includes(apiKey.source)) {
       setErrors({ sources: 'A key writes as its own source already; claim only others' });
       return;

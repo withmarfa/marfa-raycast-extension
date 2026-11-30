@@ -16,6 +16,8 @@ function item(typeId: string, properties: Record<string, unknown>): Item {
     schema_version: 1,
     source: 'raycast',
     read_only: false,
+    web_url: 'https://marfa.example/i/i1',
+    app_url: 'marfa://instance/i1',
     last_activity_at: '2026-09-27T10:00:00.000Z',
     trashed_at: null,
     occurred_at: '2026-09-27T10:00:00.000Z',

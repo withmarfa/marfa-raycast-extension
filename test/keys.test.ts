@@ -13,6 +13,7 @@ import {
   parseMap,
   parseSources,
   PERMISSIONS,
+  permissionsForWrite,
   presetReach,
 } from '../src/keys';
 import type { ApiKey } from '../src/marfa';
@@ -171,6 +172,7 @@ describe('the permissions a key can hold', () => {
       'backups.manage',
       'blobs.manage',
       'config.manage',
+      'connectors.host',
       'connectors.manage',
       'grants.manage',
       'instance.maintain',
@@ -192,6 +194,22 @@ describe('the permissions a key can hold', () => {
     });
     expect(keySummary(without('backups.manage'))).toBe('Content and 13 permissions');
     expect(keySummary(without('sign_ins.manage'))).toBe('Content and 13 permissions');
+    expect(
+      keySummary({
+        ...FULL,
+        permissions: [...(FULL.permissions ?? []), 'connectors.host'],
+      }),
+    ).toBe('Content and 15 permissions');
+  });
+
+  it('never grants connectors.host, and an edit keeps one the key already holds', () => {
+    expect(permissionsForWrite(['items.purge', 'connectors.host'], undefined)).toEqual([
+      'items.purge',
+    ]);
+    expect(permissionsForWrite(['items.purge'], ['connectors.host'])).toEqual([
+      'items.purge',
+      'connectors.host',
+    ]);
   });
 });
 

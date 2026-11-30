@@ -24,6 +24,7 @@ const PERMISSION_SAYS: Record<Permission, string> = {
   'audit.read': 'Read the audit log',
   'grants.manage': 'Manage what signed-in apps are granted',
   'connectors.manage': 'Manage connector registrations and their endpoints',
+  'connectors.host': 'Held only by a connector host’s own key, and reaches only that host’s doors',
   'blobs.manage': 'Manage every stored file',
   'instance.read': 'Read health, metrics and background job status',
   'instance.maintain': 'Run housekeeping and cancel background jobs',
@@ -34,6 +35,31 @@ const PERMISSION_SAYS: Record<Permission, string> = {
 export const PERMISSIONS: readonly { name: Permission; says: string }[] = (
   Object.entries(PERMISSION_SAYS) as [Permission, string][]
 ).map(([name, says]) => ({ name, says }));
+
+/**
+ * Permissions a form may put on a key.
+ *
+ * `connectors.host` is not one. The server gives it only when a connector host
+ * redeems its link, and refuses every mint or update that names it.
+ */
+export const GRANTABLE_PERMISSIONS: readonly { name: Permission; says: string }[] =
+  PERMISSIONS.filter((permission) => permission.name !== 'connectors.host');
+
+/**
+ * What a key write may name for `permissions`.
+ *
+ * The form never offers `connectors.host`. A create must not send it, and an
+ * edit of a key that already holds it must keep it, or the patch would try to
+ * take away the only permission a connector host's key has.
+ */
+export function permissionsForWrite(
+  submitted: readonly Permission[] | undefined,
+  held: readonly Permission[] | undefined,
+): Permission[] {
+  const next: Permission[] = (submitted ?? []).filter((name) => name !== 'connectors.host');
+  if (held?.includes('connectors.host')) next.push('connectors.host');
+  return next;
+}
 
 export type MapField =
   | 'type_permissions'
@@ -278,7 +304,8 @@ export function keySummary(key: ApiKey): string {
   const granted = content.flatMap((map) => Object.values(map)).filter((level) => level !== 'none');
   const denies = content.some((map) => Object.values(map).includes('none'));
   if (
-    permissions.length === PERMISSIONS.length &&
+    !permissions.includes('connectors.host') &&
+    permissions.length === GRANTABLE_PERMISSIONS.length &&
     !denies &&
     content.every((map) => map['*'] === 'write')
   ) {
