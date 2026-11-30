@@ -1,4 +1,5 @@
 import type { Tool } from '@raycast/api';
+import { ensureSignedIn } from '../auth/ensure-signed-in';
 import { planCaptureForm } from '../capture-plan';
 import {
   alwaysShownFields,
@@ -79,6 +80,7 @@ function buildProperties(registry: Registry, input: Input): Record<string, unkno
 
 async function readRegistry(): Promise<Registry> {
   try {
+    await ensureSignedIn();
     return buildRegistry(await listTypes());
   } catch (error) {
     const failure = describeFailure(error);

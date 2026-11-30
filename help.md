@@ -12,6 +12,6 @@
 
    For a remote server, use `marfa keys create` with a credential that holds `keys.mint` and can grant the requested access.
 
-3. Copy the first line of output into **API Key**.
+3. Copy the first line of output into **API Key**. Leave **API Key** empty to sign in instead. Marfa asks you to approve Raycast, then keeps that sign-in.
 
-The key decides what the extension can do. When it lacks a permission, the extension names the one that is missing.
+The key, or the sign-in, decides what the extension can do. When it lacks a permission, the extension names the one that is missing.

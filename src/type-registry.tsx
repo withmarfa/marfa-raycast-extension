@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from '@raycast/api';
+import { withMarfaAccessToken } from './auth/with-marfa-access-token';
 import { NAMESPACE_APPEARANCE, typeIcon } from './appearance';
 import { FailureEmptyView } from './components/FailureEmptyView';
 import type { Registry } from './display';
@@ -10,7 +11,7 @@ import { useRegistry } from './use-registry';
  * Every type the server holds, and what each one declares, inherited fields
  * included, rendered as what the schema says rather than as its JSON.
  */
-export default function TypeRegistry() {
+function TypeRegistry() {
   const { registry, isLoading, error, revalidate } = useRegistry();
   const types = [...registry.types].sort((a, b) => a.id.localeCompare(b.id));
 
@@ -126,6 +127,8 @@ function TypeDetail({ type, registry }: { type: TypeDefinition; registry: Regist
     </List>
   );
 }
+
+export default withMarfaAccessToken(TypeRegistry);
 
 function fieldSubtitle(field: FieldDefinition): string {
   const kind = field.items_type ? `${field.type} of ${field.items_type}` : field.type;

@@ -1,5 +1,6 @@
 import { getPreferenceValues } from '@raycast/api';
 import { createClient, type components, type MarfaClient } from '@withmarfa/client';
+import { pastedApiKey, signedInToken } from './auth/session-credential';
 import { describeFailure, MarfaRequestError, SetupError } from './failure';
 import { countTrashBody, editRequest, emptyTrashBody } from './requests';
 
@@ -42,24 +43,36 @@ export type TierFilter = 'all' | 'library' | 'feed';
 
 let cached: { url: string; key: string; client: MarfaClient } | undefined;
 
-export function marfa(): MarfaClient {
-  const { apiUrl, apiKey } = getPreferenceValues<Preferences>();
-  const url = apiUrl.trim();
-  const key = apiKey.trim();
-  if (cached?.url !== url || cached.key !== key) {
-    if (!/^[\x21-\x7E]+$/.test(key)) {
+/** A pasted key, or the sign-in token. The check is the same one a key has always had. */
+function bearer(): string {
+  const pasted = pastedApiKey();
+  if (pasted) {
+    if (!/^[\x21-\x7E]+$/.test(pasted)) {
       throw new SetupError(
         'The API Key holds a character no key has. Copy it again and paste it into the extension preferences.',
       );
     }
+    return pasted;
+  }
+  const token = signedInToken();
+  if (!token || !/^[\x21-\x7E]+$/.test(token)) {
+    throw new SetupError(
+      'Set an API Key in the extension preferences, or run a Marfa command to sign in.',
+    );
+  }
+  return token;
+}
+
+export function marfa(): MarfaClient {
+  const url = getPreferenceValues<Preferences>().apiUrl.trim();
+  const key = bearer();
+  if (cached?.url !== url || cached.key !== key) {
     let client: MarfaClient;
     try {
       client = createClient({ baseUrl: url, credential: key });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new SetupError(
-        `Check the Server URL and API Key in the extension preferences. ${reason}.`,
-      );
+      throw new SetupError(`Check the Server URL, and the API key or the sign-in. ${reason}.`);
     }
     cached = { url, key, client };
   }
@@ -367,7 +380,7 @@ export async function getInstance() {
 
 export type ApiKey = components['schemas']['ApiKey'];
 
-/** The key the preferences hold, as the server holds it: what it may read and write. */
+/** The credential this extension is using, as the server holds it. */
 export async function currentKey(): Promise<ApiKey> {
   return answer(marfa().GET('/keys/current'));
 }

@@ -8,4 +8,5 @@
 - Look through the types the server holds and the fields each one declares
 - List, mint, change and revoke API keys
 - Check the server, its contract and the API key
+- Sign in to your Marfa server, or paste an API key
 - Search, list and capture items with Raycast AI

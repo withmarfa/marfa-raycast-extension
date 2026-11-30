@@ -10,8 +10,8 @@
 type ExtensionPreferences = {
   /** Server URL - Where your Marfa server answers */
   "apiUrl": string,
-  /** API Key - A key minted for Raycast, for example with `marfa keys create` */
-  "apiKey": string,
+  /** API Key - Optional. A key minted for Raycast, for example with `marfa keys create`. Leave this empty to sign in instead. */
+  "apiKey"?: string,
   /** Default Capture Type - The type Create Item starts on, as a type identifier such as core.note or core.task */
   "defaultCaptureType": string,
   /** Default Tier - Where captures land: the library keeps what you chose to keep, the feed holds what arrives in volume */
