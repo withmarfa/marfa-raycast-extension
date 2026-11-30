@@ -13,6 +13,9 @@ import {
   parseMap,
   parseSources,
   PERMISSIONS,
+  hostPermissionsAreFixed,
+  permissionsForEdit,
+  permissionsForWrite,
   presetReach,
 } from '../src/keys';
 import type { ApiKey } from '../src/marfa';
@@ -171,6 +174,7 @@ describe('the permissions a key can hold', () => {
       'backups.manage',
       'blobs.manage',
       'config.manage',
+      'connectors.host',
       'connectors.manage',
       'grants.manage',
       'instance.maintain',
@@ -192,6 +196,31 @@ describe('the permissions a key can hold', () => {
     });
     expect(keySummary(without('backups.manage'))).toBe('Content and 13 permissions');
     expect(keySummary(without('sign_ins.manage'))).toBe('Content and 13 permissions');
+    expect(
+      keySummary({
+        ...FULL,
+        permissions: [...(FULL.permissions ?? []), 'connectors.host'],
+      }),
+    ).toBe('Content and 15 permissions');
+  });
+
+  it('never grants connectors.host, and a host key’s edit sends no permissions', () => {
+    expect(permissionsForWrite(['items.purge', 'connectors.host'])).toEqual(['items.purge']);
+    expect(hostPermissionsAreFixed(['connectors.host'])).toBe(true);
+    expect(hostPermissionsAreFixed(['items.purge'])).toBe(false);
+    expect(permissionsForEdit(['items.purge'], ['connectors.host'])).toBeUndefined();
+    expect(permissionsForEdit(['items.purge'], ['audit.read'])).toEqual(['items.purge']);
+
+    const host = key({ permissions: ['connectors.host'], label: 'host' });
+    const submitted = permissionsForEdit(['items.purge', 'connectors.host'], host.permissions);
+    const next = {
+      label: 'renamed',
+      default_tier: 'library' as const,
+      sources: host.sources,
+      ...(submitted === undefined ? {} : { permissions: submitted }),
+    };
+    expect(changedKeyFields(host, next)).toEqual({ label: 'renamed' });
+    expect(changedKeyFields(host, next)).not.toHaveProperty('permissions');
   });
 });
 

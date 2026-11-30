@@ -24,6 +24,7 @@ const PERMISSION_SAYS: Record<Permission, string> = {
   'audit.read': 'Read the audit log',
   'grants.manage': 'Manage what signed-in apps are granted',
   'connectors.manage': 'Manage connector registrations and their endpoints',
+  'connectors.host': 'Held only by a connector host’s own key, and reaches only that host’s doors',
   'blobs.manage': 'Manage every stored file',
   'instance.read': 'Read health, metrics and background job status',
   'instance.maintain': 'Run housekeeping and cancel background jobs',
@@ -34,6 +35,48 @@ const PERMISSION_SAYS: Record<Permission, string> = {
 export const PERMISSIONS: readonly { name: Permission; says: string }[] = (
   Object.entries(PERMISSION_SAYS) as [Permission, string][]
 ).map(([name, says]) => ({ name, says }));
+
+/**
+ * Permissions a form may put on a key.
+ *
+ * `connectors.host` is not one. The server gives it only when a connector host
+ * redeems its link, and refuses every mint or update that names it.
+ */
+export const GRANTABLE_PERMISSIONS: readonly { name: Permission; says: string }[] =
+  PERMISSIONS.filter((permission) => permission.name !== 'connectors.host');
+
+/**
+ * What a create may name for `permissions`.
+ *
+ * The form never offers `connectors.host`. The server refuses every mint that
+ * names it.
+ */
+export function permissionsForWrite(submitted: readonly Permission[] | undefined): Permission[] {
+  return (submitted ?? []).filter((name) => name !== 'connectors.host');
+}
+
+/**
+ * Whether an edit must leave `permissions` off the patch.
+ *
+ * A connector host's key holds `connectors.host`. Naming that permission on an
+ * update is refused, and sending the list without it would take the host's
+ * permission away. The form shows the list and sends nothing.
+ */
+export function hostPermissionsAreFixed(held: readonly Permission[] | undefined): boolean {
+  return held?.includes('connectors.host') === true;
+}
+
+/**
+ * The permissions an edit may send. `undefined` means send none: the key's
+ * set stays as the server stored it.
+ */
+export function permissionsForEdit(
+  submitted: readonly Permission[] | undefined,
+  held: readonly Permission[] | undefined,
+): Permission[] | undefined {
+  if (hostPermissionsAreFixed(held)) return undefined;
+  return permissionsForWrite(submitted);
+}
 
 export type MapField =
   | 'type_permissions'
@@ -278,7 +321,8 @@ export function keySummary(key: ApiKey): string {
   const granted = content.flatMap((map) => Object.values(map)).filter((level) => level !== 'none');
   const denies = content.some((map) => Object.values(map).includes('none'));
   if (
-    permissions.length === PERMISSIONS.length &&
+    !permissions.includes('connectors.host') &&
+    permissions.length === GRANTABLE_PERMISSIONS.length &&
     !denies &&
     content.every((map) => map['*'] === 'write')
   ) {
