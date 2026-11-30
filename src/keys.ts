@@ -46,19 +46,36 @@ export const GRANTABLE_PERMISSIONS: readonly { name: Permission; says: string }[
   PERMISSIONS.filter((permission) => permission.name !== 'connectors.host');
 
 /**
- * What a key write may name for `permissions`.
+ * What a create may name for `permissions`.
  *
- * The form never offers `connectors.host`. A create must not send it, and an
- * edit of a key that already holds it must keep it, or the patch would try to
- * take away the only permission a connector host's key has.
+ * The form never offers `connectors.host`. The server refuses every mint that
+ * names it.
  */
-export function permissionsForWrite(
+export function permissionsForWrite(submitted: readonly Permission[] | undefined): Permission[] {
+  return (submitted ?? []).filter((name) => name !== 'connectors.host');
+}
+
+/**
+ * Whether an edit must leave `permissions` off the patch.
+ *
+ * A connector host's key holds `connectors.host`. Naming that permission on an
+ * update is refused, and sending the list without it would take the host's
+ * permission away. The form shows the list and sends nothing.
+ */
+export function hostPermissionsAreFixed(held: readonly Permission[] | undefined): boolean {
+  return held?.includes('connectors.host') === true;
+}
+
+/**
+ * The permissions an edit may send. `undefined` means send none: the key's
+ * set stays as the server stored it.
+ */
+export function permissionsForEdit(
   submitted: readonly Permission[] | undefined,
   held: readonly Permission[] | undefined,
-): Permission[] {
-  const next: Permission[] = (submitted ?? []).filter((name) => name !== 'connectors.host');
-  if (held?.includes('connectors.host')) next.push('connectors.host');
-  return next;
+): Permission[] | undefined {
+  if (hostPermissionsAreFixed(held)) return undefined;
+  return permissionsForWrite(submitted);
 }
 
 export type MapField =

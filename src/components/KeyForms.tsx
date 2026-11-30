@@ -23,6 +23,8 @@ import {
   type MapField,
   MAPS,
   GRANTABLE_PERMISSIONS,
+  hostPermissionsAreFixed,
+  permissionsForEdit,
   permissionsForWrite,
   type PresetId,
   presetReach,
@@ -79,21 +81,30 @@ function ReachFields({
   return (
     <>
       <Form.Separator />
-      <Form.TagPicker
-        id="permissions"
-        title="Permissions"
-        defaultValue={start.permissions ?? []}
-        error={errors.permissions}
-        onChange={() => onEdit('permissions')}
-      >
-        {GRANTABLE_PERMISSIONS.map((permission) => (
-          <Form.TagPicker.Item
-            key={permission.name}
-            value={permission.name}
-            title={`${permission.name}: ${permission.says}`}
-          />
-        ))}
-      </Form.TagPicker>
+      {hostPermissionsAreFixed(start.permissions) ? (
+        // Shown, not sent. Naming connectors.host on an update is refused,
+        // and leaving it out of the list would take the host's permission.
+        <Form.Description
+          title="Permissions"
+          text={`${(start.permissions ?? []).join(', ')}\n\nThis key holds connectors.host, which only the server can give. Its permissions stay as they are.`}
+        />
+      ) : (
+        <Form.TagPicker
+          id="permissions"
+          title="Permissions"
+          defaultValue={start.permissions ?? []}
+          error={errors.permissions}
+          onChange={() => onEdit('permissions')}
+        >
+          {GRANTABLE_PERMISSIONS.map((permission) => (
+            <Form.TagPicker.Item
+              key={permission.name}
+              value={permission.name}
+              title={`${permission.name}: ${permission.says}`}
+            />
+          ))}
+        </Form.TagPicker>
+      )}
       {MAPS.map((map) =>
         mapIsEditable(start[map.field as MapField], map.levels) ? (
           <Form.TextArea
@@ -163,7 +174,7 @@ export function CreateKeyForm({ creator, onCreated }: { creator: ApiKey; onCreat
       const read = reachFromForm(values);
       if ('errors' in read) Object.assign(found, read.errors);
       reach = 'reach' in read ? read.reach : {};
-      reach.permissions = permissionsForWrite(reach.permissions, undefined);
+      reach.permissions = permissionsForWrite(reach.permissions);
       if (reach.sources?.includes(source)) {
         found.sources = 'A key writes as its own source already; claim only others';
       }
@@ -280,7 +291,9 @@ export function EditKeyForm({ apiKey, onSaved }: { apiKey: ApiKey; onSaved: () =
     );
     const read = reachFromForm(values, started);
     if ('reach' in read) {
-      read.reach.permissions = permissionsForWrite(read.reach.permissions, apiKey.permissions);
+      const permissions = permissionsForEdit(read.reach.permissions, apiKey.permissions);
+      if (permissions === undefined) delete read.reach.permissions;
+      else read.reach.permissions = permissions;
     }
     if (!('errors' in read) && read.reach.sources?.includes(apiKey.source)) {
       setErrors({ sources: 'A key writes as its own source already; claim only others' });
