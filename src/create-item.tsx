@@ -1,5 +1,6 @@
 import { Form, getPreferenceValues, type LaunchProps } from '@raycast/api';
 import { usePromise } from '@raycast/utils';
+import { withMarfaAccessToken } from './auth/with-marfa-access-token';
 import { readSelection } from './capture-source';
 import { clipboardType } from './clipboard';
 import { CaptureForm } from './components/CaptureForm';
@@ -15,7 +16,7 @@ import { useRegistry } from './use-registry';
  * describes. Nothing is saved until the person submits, and a half-written
  * capture is kept as a draft.
  */
-export default function CreateItem(props: LaunchProps<{ draftValues: Form.Values }>) {
+function CreateItem(props: LaunchProps<{ draftValues: Form.Values }>) {
   const { defaultCaptureType } = getPreferenceValues<Preferences>();
   const { registry, isLoading } = useRegistry();
   // A draft is what the person was writing, so a selection does not replace it.
@@ -38,3 +39,5 @@ export default function CreateItem(props: LaunchProps<{ draftValues: Form.Values
     />
   );
 }
+
+export default withMarfaAccessToken(CreateItem);

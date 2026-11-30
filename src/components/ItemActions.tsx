@@ -12,6 +12,7 @@ import {
 } from '@raycast/api';
 import { usePromise } from '@raycast/utils';
 import type { ReactNode } from 'react';
+import { ReauthorizeAction } from './ReauthorizeAction';
 import { parseTags, type Registry } from '../display';
 import { describeFailure } from '../failure';
 import { showFailure } from '../feedback';
@@ -281,6 +282,9 @@ export function ItemActions({
           shortcut={{ modifiers: ['cmd', 'shift'], key: 'i' }}
         />
         {url && <Action.CopyToClipboard title="Copy URL" content={url} />}
+      </ActionPanel.Section>
+      <ActionPanel.Section>
+        <ReauthorizeAction />
       </ActionPanel.Section>
     </>
   );

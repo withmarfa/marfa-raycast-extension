@@ -1,3 +1,4 @@
+import { ensureSignedIn } from '../auth/ensure-signed-in';
 import { buildRegistry } from '../display';
 import { describeFailure } from '../failure';
 import { listTypes, searchItems } from '../marfa';
@@ -18,6 +19,7 @@ type Input = {
  */
 export default async function tool(input: Input) {
   try {
+    await ensureSignedIn();
     const [types, entries] = await Promise.all([
       listTypes(),
       searchItems({ query: input.query, type: input.type, state: 'active', limit: 20 }),

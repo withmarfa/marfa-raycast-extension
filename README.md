@@ -88,7 +88,7 @@ Copy the key from the first line of output. Marfa shows it once. To mint the key
 
 1. Open any Marfa command in Raycast.
 2. Enter the **Server URL**. If you installed Marfa on this Mac with the steps above, it is `http://localhost:8600`, unless the install printed another port.
-3. Paste the key as the **API Key**.
+3. Paste the key as the **API Key**, or leave **API Key** empty. An empty key signs in through your browser. Marfa asks you to approve Raycast, then keeps that sign-in.
 
 ## Commands
 
@@ -98,14 +98,14 @@ Copy the key from the first line of output. Marfa shows it once. To mint the key
 | Browse        | Search your items. Open, edit, tag, archive, reply to, annotate, trash, or delete them.                                            |
 | Type Registry | See every type your server holds and the fields each one declares.                                                                 |
 | Manage Keys   | List, make, change, and revoke API keys. Needs a key that holds `keys.mint` or `keys.manage`.                                      |
-| Status        | Check your server, its contract, and your API key.                                                                                 |
+| Status        | Check your server, its contract, and your API key or your sign-in.                                                                 |
 
 ## Preferences
 
 | Preference           | Required | Description                                                                             |
 | -------------------- | -------- | --------------------------------------------------------------------------------------- |
 | Server URL           | Yes      | Where your Marfa server answers.                                                        |
-| API Key              | Yes      | The key you made for Raycast.                                                           |
+| API Key              | No       | A key you made for Raycast. Leave it empty to sign in instead.                          |
 | Default Capture Type | No       | The type that Create Item starts on. The default is `core.note`.                        |
 | Default Tier         | No       | Where captures land: the library keeps what you chose to keep, the feed holds the rest. |
 | Selected Text        | No       | Create Item starts from the selected text when there is some. On by default.            |

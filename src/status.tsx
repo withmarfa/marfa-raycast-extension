@@ -9,6 +9,9 @@ import {
 } from '@raycast/api';
 import { usePromise } from '@raycast/utils';
 import { CONTRACT_VERSION } from '@withmarfa/client';
+import { withMarfaAccessToken } from './auth/with-marfa-access-token';
+import { pastedApiKey } from './auth/session-credential';
+import { ReauthorizeAction } from './components/ReauthorizeAction';
 import { describeFailure, type Failure } from './failure';
 import { currentKey, getInstance, serverUrl, type ApiKey } from './marfa';
 
@@ -19,7 +22,7 @@ import { currentKey, getInstance, serverUrl, type ApiKey } from './marfa';
  * server's description needs no key, so a refused key still shows which
  * server refused it.
  */
-export default function Status() {
+function Status() {
   const instance = usePromise(getInstance, [], { onError: () => undefined });
   const key = usePromise(currentKey, [], { onError: () => undefined });
   const isLoading = instance.isLoading || key.isLoading;
@@ -32,7 +35,7 @@ export default function Status() {
     ? ''
     : problem
       ? `## ${problem.title}\n\n${problem.message}`
-      : '## Connected\n\nThe server answers and accepts the key.';
+      : '## Connected\n\nThe server answers and accepts this connection.';
 
   return (
     <Detail
@@ -57,7 +60,7 @@ export default function Status() {
               color={instanceFailure?.kind === 'contract' ? Color.Red : Color.SecondaryText}
             />
           </Detail.Metadata.TagList>
-          <Detail.Metadata.TagList title="API Key">
+          <Detail.Metadata.TagList title={pastedApiKey() ? 'API Key' : 'Sign-in'}>
             <Detail.Metadata.TagList.Item {...keyTag(isLoading, keyFailure)} />
           </Detail.Metadata.TagList>
           {key.data && <KeyGrants apiKey={key.data} />}
@@ -82,11 +85,14 @@ export default function Status() {
           {instance.data && (
             <Action.CopyToClipboard title="Copy Instance ID" content={instance.data.instance_id} />
           )}
+          <ReauthorizeAction />
         </ActionPanel>
       }
     />
   );
 }
+
+export default withMarfaAccessToken(Status);
 
 function keyTag(isLoading: boolean, failure: Failure | undefined): { text: string; color: Color } {
   if (isLoading) return { text: 'Checking', color: Color.SecondaryText };

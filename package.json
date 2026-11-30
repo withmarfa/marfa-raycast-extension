@@ -46,7 +46,7 @@
       "name": "status",
       "title": "Status",
       "subtitle": "Marfa",
-      "description": "Check the server, its contract and the API key",
+      "description": "Check the server, its contract, and the API key or the sign-in",
       "mode": "view"
     }
   ],
@@ -84,9 +84,9 @@
     {
       "name": "apiKey",
       "title": "API Key",
-      "description": "A key minted for Raycast, for example with `marfa keys create`",
+      "description": "Optional. A key minted for Raycast, for example with `marfa keys create`. Leave this empty to sign in instead.",
       "type": "password",
-      "required": true
+      "required": false
     },
     {
       "name": "defaultCaptureType",

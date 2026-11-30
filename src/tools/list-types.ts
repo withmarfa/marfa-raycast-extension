@@ -1,3 +1,4 @@
+import { ensureSignedIn } from '../auth/ensure-signed-in';
 import { buildRegistry } from '../display';
 import { describeFailure } from '../failure';
 import { listTypes } from '../marfa';
@@ -18,6 +19,7 @@ type Input = {
 export default async function tool(input: Input) {
   let registry;
   try {
+    await ensureSignedIn();
     registry = buildRegistry(await listTypes());
   } catch (error) {
     const failure = describeFailure(error);

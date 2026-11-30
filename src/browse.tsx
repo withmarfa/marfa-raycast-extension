@@ -12,6 +12,7 @@ import {
 import { useCachedPromise, useCachedState } from '@raycast/utils';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { useEffect, useState } from 'react';
+import { withMarfaAccessToken } from './auth/with-marfa-access-token';
 import { describeJob, followJob, TRASH_CHANGED } from './bulk-job';
 import { EntryListItem } from './components/EntryListItem';
 import { FailureEmptyView } from './components/FailureEmptyView';
@@ -58,7 +59,7 @@ const ALL_TYPES = '';
  * a change made in another app shows the next time Browse is opened, or at
  * once with Refresh.
  */
-export default function Browse() {
+function Browse() {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string>();
   const [type, setType] = useCachedState('browse-type', ALL_TYPES);
@@ -314,3 +315,5 @@ export default function Browse() {
     </List>
   );
 }
+
+export default withMarfaAccessToken(Browse);

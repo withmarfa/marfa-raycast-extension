@@ -12,6 +12,7 @@ import {
   Toast,
 } from '@raycast/api';
 import { usePromise } from '@raycast/utils';
+import { withMarfaAccessToken } from './auth/with-marfa-access-token';
 import { KeyDetail } from './components/KeyDetail';
 import { CreateKeyForm, EditKeyForm } from './components/KeyForms';
 import { FailureEmptyView } from './components/FailureEmptyView';
@@ -24,11 +25,11 @@ const MINT_COMMAND =
   "marfa keys create --label raycast --source raycast-keys --type-permission '*=write' --metadata-permission '*=write' --edge-permission '*=write' --permission keys.mint --permission keys.manage";
 
 /**
- * Every key on the server, and minting, changing and revoking them. The key
- * in the preferences decides whether any of it is possible: without
- * `keys.mint` or `keys.manage`, the command says so and stops.
+ * Every key on the server, and minting, changing and revoking them. The
+ * credential decides whether any of it is possible: without `keys.mint` or
+ * `keys.manage`, the command says so and stops.
  */
-export default function ManageKeys() {
+function ManageKeys() {
   const self = usePromise(currentKey, [], { onError: () => undefined });
   const allowed = self.data ? canManageKeys(self.data) : false;
   const keys = usePromise(listKeys, [], { execute: allowed, onError: () => undefined });
@@ -200,3 +201,5 @@ export default function ManageKeys() {
     </List>
   );
 }
+
+export default withMarfaAccessToken(ManageKeys);

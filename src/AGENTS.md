@@ -5,7 +5,7 @@ Rules for the commands, views, and pure modules in `src/`. The root `AGENTS.md` 
 ## The server
 
 - `marfa.ts` is the one door to the server. Every call there returns what the server answered or throws, so a view never reads an error out of a successful value. Call the server nowhere else.
-- `marfa.ts` trims the preferences and requires a nonempty key of visible ASCII characters. The client validates the server URL and bearer token. Error messages must never include the key.
+- `marfa.ts` trims a pasted API key and requires it to be visible ASCII. An empty key uses the signed-in token instead. The client validates the server URL and bearer token. Error messages must never include the key or the token.
 - The client checks the contract and throws `ContractMismatchError` on a mismatch. Name no contract number here.
 - The server stamps `source` from the key. Never send one.
 - Reading a trashed item by ID requires a state filter that includes `trashed`. Item Detail reads with `state=any`, so a restored item shows as restored and only a deleted one answers `404 item_not_found`, which closes the detail (`detail-read.ts`). The Delete Permanently check reads with `state=trashed`, so an item no longer in the Trash is refused.
