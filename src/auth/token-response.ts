@@ -32,26 +32,40 @@ export type TokenOutcome =
     }
   | { kind: 'refused'; error: OAuthError };
 
+const REFUSAL = 'The token endpoint refused the request.';
+
+/** Codes this extension recovers from. Anything else is not shown and not acted on. */
+const RECOGNISED_CODES = new Set([
+  'invalid_request',
+  'invalid_client',
+  'invalid_grant',
+  'unauthorized_client',
+  'unsupported_grant_type',
+  'invalid_scope',
+  'server_error',
+  'temporarily_unavailable',
+  'token_reuse_detected',
+]);
+
+function recognisedCode(code: unknown, status: number): string {
+  if (typeof code === 'string' && RECOGNISED_CODES.has(code)) return code;
+  return status >= 500 ? 'server_error' : 'invalid_request';
+}
+
 export function oauthErrorFrom(status: number, body: unknown): OAuthError {
   if (typeof body === 'object' && body !== null) {
-    const record = body as { error?: unknown; error_description?: unknown };
+    const record = body as { error?: unknown };
     if (typeof record.error === 'string' && record.error) {
-      const description =
-        typeof record.error_description === 'string' ? record.error_description : record.error;
-      return new OAuthError(record.error, description);
+      return new OAuthError(recognisedCode(record.error, status), REFUSAL);
     }
     if (typeof record.error === 'object' && record.error !== null) {
-      const nested = record.error as { code?: unknown; message?: unknown };
+      const nested = record.error as { code?: unknown };
       if (typeof nested.code === 'string' && nested.code) {
-        const message = typeof nested.message === 'string' ? nested.message : nested.code;
-        return new OAuthError(nested.code, message);
+        return new OAuthError(recognisedCode(nested.code, status), REFUSAL);
       }
     }
   }
-  return new OAuthError(
-    status >= 500 ? 'server_error' : 'invalid_request',
-    'The token endpoint refused the request.',
-  );
+  return new OAuthError(recognisedCode(undefined, status), REFUSAL);
 }
 
 /** A 2xx with no access token is a refusal. The field is the whole success. */

@@ -9,8 +9,10 @@ import {
   scopesGranted,
   WANTED_SCOPES,
 } from '../src/auth/scopes';
-import { normalizeServerUrl } from '../src/auth/issuer';
+import { interpretDiscovery } from '../src/auth/discovery-document';
+import { issuerMatches, normalizeServerUrl } from '../src/auth/issuer';
 import {
+  afterAuthorizeFailure,
   afterExchangeFailure,
   afterRefreshFailure,
   REFRESH_STATE_MISSING,
@@ -31,6 +33,12 @@ describe('the server URL', () => {
   it('treats a trailing slash and a missing scheme as the same issuer', () => {
     expect(normalizeServerUrl('https://marfa.example/')).toBe('https://marfa.example');
     expect(normalizeServerUrl('marfa.example')).toBe('https://marfa.example');
+  });
+
+  it('reuses a token only when the stored issuer is this server', () => {
+    expect(issuerMatches('https://marfa.example/', 'https://marfa.example')).toBe(true);
+    expect(issuerMatches(undefined, 'https://marfa.example')).toBe(false);
+    expect(issuerMatches('https://other.example', 'https://marfa.example')).toBe(false);
   });
 });
 
@@ -90,7 +98,9 @@ describe('what a sign-in asks for', () => {
       chooseScopes(['content:read', 'content:write', 'connectors.host', 'offline_access']),
     ).toEqual(['offline_access', 'content:read', 'content:write']);
     expect(chooseScopes(undefined)).toEqual([...WANTED_SCOPES]);
-    expect(chooseScopes(['connectors.host'])).not.toContain('connectors.host');
+    expect(WANTED_SCOPES).toContain('keys.manage');
+    expect(chooseScopes(['connectors.host'])).toEqual([]);
+    expect(chooseScopes([])).toEqual([]);
   });
 
   it('treats a write as covering its read, and an empty grant as unknown', () => {
@@ -138,13 +148,25 @@ describe('a refused token', () => {
     expect(outcome.kind).toBe('refused');
     if (outcome.kind !== 'refused') throw new Error('unreachable');
     expect(outcome.error.code).toBe('invalid_client');
+    expect(outcome.error.message).toBe('The token endpoint refused the request.');
+    expect(outcome.error.message).not.toContain('no such client');
     expect(afterExchangeFailure(outcome.error)).toBe('discard-client-then-reauthenticate');
   });
 
   it('reads a nested code, and a body that is not JSON', () => {
-    const nested = readTokenOutcome(400, { error: { code: 'invalid_grant' } });
+    const nested = readTokenOutcome(400, {
+      error: { code: 'invalid_grant', message: 'secret-value' },
+    });
     if (nested.kind !== 'refused') throw new Error('unreachable');
     expect(nested.error.code).toBe('invalid_grant');
+    expect(nested.error.message).not.toContain('secret-value');
+    const echoed = readTokenOutcome(400, {
+      error: 'not_a_real_code',
+      error_description: 'secret-value',
+    });
+    if (echoed.kind !== 'refused') throw new Error('unreachable');
+    expect(echoed.error.code).toBe('invalid_request');
+    expect(echoed.error.message).not.toContain('secret-value');
     const down = readTokenOutcome(502, 'gateway sadness');
     if (down.kind !== 'refused') throw new Error('unreachable');
     expect(down.error.code).toBe('server_error');
@@ -171,5 +193,37 @@ describe('a refused token', () => {
     expect(afterRefreshFailure(new Error(REFRESH_STATE_MISSING))).toBe('reauthenticate');
     expect(afterRefreshFailure(new OAuthError('temporarily_unavailable', '503'))).toBe('surface');
     expect(afterExchangeFailure(new OAuthError('invalid_grant', 'bad code'))).toBe('surface');
+    expect(afterAuthorizeFailure()).toBe('discard-client-then-reauthenticate');
+  });
+});
+
+describe('a discovery document', () => {
+  const issuer = 'https://marfa.example';
+  const doc = {
+    issuer,
+    authorization_endpoint: `${issuer}/oauth/authorize`,
+    token_endpoint: `${issuer}/oauth/token`,
+    registration_endpoint: `${issuer}/oauth/register`,
+    scopes_supported: ['content:read', 'connectors.host'],
+  };
+
+  it('ignores an endpoint that leaves HTTPS, and a document for another issuer', () => {
+    const downgraded = interpretDiscovery(
+      { ...doc, token_endpoint: 'http://marfa.example/oauth/token' },
+      issuer,
+    );
+    expect(downgraded.tokenEndpoint).toBe(`${issuer}/oauth/token`);
+    expect(downgraded.scopes).toEqual(['content:read']);
+    const other = interpretDiscovery(
+      {
+        ...doc,
+        issuer: 'https://evil.example',
+        token_endpoint: 'https://evil.example/oauth/token',
+      },
+      issuer,
+    );
+    expect(other.fromServer).toBe(false);
+    expect(other.tokenEndpoint).toBe(`${issuer}/oauth/token`);
+    expect(other.scopes).toEqual([...WANTED_SCOPES]);
   });
 });

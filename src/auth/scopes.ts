@@ -15,21 +15,21 @@ export const WANTED_SCOPES = [
   'metadata.types:read',
   'items.purge',
   'keys.mint',
+  'keys.manage',
 ] as const;
 
 /**
  * The scopes to register and request.
  *
- * No document, or a document that lists none of these, uses the whole set:
- * a current server publishes every one of them. A document that lists some
- * is taken at its word, so an older server is not asked for a scope it does
- * not name. `connectors.host` is never one, even if a document lists it.
+ * No document uses the whole set: a current server publishes every one of
+ * them. A document that lists scopes is taken at its word, including when
+ * none of these are on it, so registration is not sent a scope it will
+ * refuse. `connectors.host` is never one, even if a document lists it.
  */
 export function chooseScopes(supported: readonly string[] | undefined): string[] {
-  if (!supported || supported.length === 0) return [...WANTED_SCOPES];
+  if (!supported) return [...WANTED_SCOPES];
   const offered = new Set(supported);
-  const chosen = WANTED_SCOPES.filter((scope) => offered.has(scope));
-  return chosen.length > 0 ? [...chosen] : [...WANTED_SCOPES];
+  return WANTED_SCOPES.filter((scope) => offered.has(scope));
 }
 
 /** `content:write` covers `content:read`, and the same for the other pairs we ask for. */

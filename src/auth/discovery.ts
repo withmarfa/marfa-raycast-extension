@@ -5,45 +5,20 @@
  * `GET /.well-known/oauth-authorization-server`.
  */
 import { LocalStorage } from '@raycast/api';
-import { chooseScopes } from './scopes';
+import {
+  discoveryMatchesIssuer,
+  interpretDiscovery,
+  type DiscoveryDocument,
+  type ResolvedDiscovery,
+} from './discovery-document';
 
 const DISCOVERY_PATH = '/.well-known/oauth-authorization-server';
 const DISCOVERY_TTL_MS = 24 * 60 * 60 * 1000;
 
-export interface MarfaAuthConfig {
-  authorizationEndpoint: string;
-  tokenEndpoint: string;
-  registrationEndpoint: string;
-  scopes: string[];
-  /** False when the document could not be read and the fallback is in use. */
-  fromServer: boolean;
-}
-
-interface DiscoveryDocument {
-  authorization_endpoint?: unknown;
-  token_endpoint?: unknown;
-  registration_endpoint?: unknown;
-  scopes_supported?: unknown;
-}
+export type MarfaAuthConfig = ResolvedDiscovery;
 
 function cacheKey(issuer: string): string {
   return `marfa.discovery:${issuer}`;
-}
-
-function httpUrl(value: unknown, fallback: string): string {
-  if (typeof value !== 'string') return fallback;
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return fallback;
-    return value;
-  } catch {
-    return fallback;
-  }
-}
-
-function supportedScopes(doc: DiscoveryDocument): string[] | undefined {
-  if (!Array.isArray(doc.scopes_supported)) return undefined;
-  return doc.scopes_supported.filter((scope): scope is string => typeof scope === 'string');
 }
 
 async function readCache(issuer: string): Promise<DiscoveryDocument | null> {
@@ -63,6 +38,7 @@ async function fetchDocument(issuer: string): Promise<DiscoveryDocument | null> 
     const res = await fetch(`${issuer}${DISCOVERY_PATH}`, { signal: AbortSignal.timeout(10000) });
     if (!res.ok) return null;
     const doc = (await res.json()) as DiscoveryDocument;
+    if (!discoveryMatchesIssuer(doc, issuer)) return null;
     await LocalStorage.setItem(cacheKey(issuer), JSON.stringify({ fetchedAt: Date.now(), doc }));
     return doc;
   } catch {
@@ -79,11 +55,5 @@ export async function resolveAuthConfig(
   const doc = options.refresh
     ? ((await fetchDocument(issuer)) ?? (await readCache(issuer)))
     : ((await readCache(issuer)) ?? (await fetchDocument(issuer)));
-  return {
-    authorizationEndpoint: httpUrl(doc?.authorization_endpoint, `${issuer}/oauth/authorize`),
-    tokenEndpoint: httpUrl(doc?.token_endpoint, `${issuer}/oauth/token`),
-    registrationEndpoint: httpUrl(doc?.registration_endpoint, `${issuer}/oauth/register`),
-    scopes: chooseScopes(doc ? supportedScopes(doc) : undefined),
-    fromServer: Boolean(doc),
-  };
+  return interpretDiscovery(doc, issuer);
 }

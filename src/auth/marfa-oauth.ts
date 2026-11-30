@@ -12,8 +12,13 @@ import { resolveAuthConfig } from './discovery';
 import { decideReconsent, scopesGranted } from './scopes';
 import type { GrantRecord } from './scopes';
 import { armConsentOnNextLaunch, consentIsOwed, spendOnCompletedExchange } from './force-consent';
-import { normalizeServerUrl, stripTrailingSlash } from './issuer';
-import { afterExchangeFailure, afterRefreshFailure, REFRESH_STATE_MISSING } from './recovery';
+import { issuerMatches, normalizeServerUrl, stripTrailingSlash } from './issuer';
+import {
+  afterAuthorizeFailure,
+  afterExchangeFailure,
+  afterRefreshFailure,
+  REFRESH_STATE_MISSING,
+} from './recovery';
 import { buildRegistrationBody } from './registration-body';
 import { rememberSignedIn } from './session-credential';
 import { readTokenOutcome } from './token-response';
@@ -73,13 +78,14 @@ function getIssuer(): string {
 /** A token minted for one server must not be sent to another. */
 async function discardTokensForDifferentIssuer(issuer: string): Promise<void> {
   const storedIssuer = await LocalStorage.getItem<string>(ISSUER_STORAGE_KEY);
-  if (!storedIssuer || stripTrailingSlash(storedIssuer) === issuer) return;
+  if (issuerMatches(storedIssuer ?? undefined, issuer)) return;
+  const known = typeof storedIssuer === 'string' ? stripTrailingSlash(storedIssuer) : undefined;
   await Promise.all([
     pkceClient.removeTokens(),
     LocalStorage.removeItem(ISSUER_STORAGE_KEY),
     LocalStorage.removeItem(CLIENT_ID_STORAGE_KEY),
-    registrationStore.clear(storedIssuer),
-    LocalStorage.removeItem(grantRecordKey(storedIssuer)),
+    known ? registrationStore.clear(known) : Promise.resolve(),
+    known ? LocalStorage.removeItem(grantRecordKey(known)) : Promise.resolve(),
   ]);
 }
 
@@ -124,6 +130,9 @@ async function runFullAuthFlow(
 ): Promise<string> {
   const stripped = stripTrailingSlash(issuer);
   const config = await resolveAuthConfig(stripped, { refresh: true });
+  if (config.scopes.length === 0) {
+    throw new Error('This server offers none of the scopes Marfa for Raycast uses.');
+  }
   const scope = config.scopes.join(' ');
   const request = await pkceClient.authorizationRequest({
     endpoint: config.authorizationEndpoint,
@@ -137,17 +146,25 @@ async function runFullAuthFlow(
     scope,
   );
 
-  const { authorizationCode } = await pkceClient.authorize({
-    url: buildAuthorizeUrl({
-      endpoint: config.authorizationEndpoint,
-      clientId,
-      redirectUri: request.redirectURI,
-      scope,
-      codeChallenge: request.codeChallenge,
-      state: request.state,
-      forceConsent: options.forceConsent,
-    }),
-  });
+  let authorizationCode: string;
+  try {
+    ({ authorizationCode } = await pkceClient.authorize({
+      url: buildAuthorizeUrl({
+        endpoint: config.authorizationEndpoint,
+        clientId,
+        redirectUri: request.redirectURI,
+        scope,
+        codeChallenge: request.codeChallenge,
+        state: request.state,
+        forceConsent: options.forceConsent,
+      }),
+    }));
+  } catch (error) {
+    if (afterAuthorizeFailure() === 'discard-client-then-reauthenticate') {
+      await registrationStore.clear(stripped);
+    }
+    throw error;
+  }
 
   const res = await fetch(config.tokenEndpoint, {
     method: 'POST',
@@ -169,14 +186,14 @@ async function runFullAuthFlow(
     throw outcome.error;
   }
 
+  await LocalStorage.setItem(ISSUER_STORAGE_KEY, stripped);
+  await LocalStorage.setItem(CLIENT_ID_STORAGE_KEY, clientId);
   await pkceClient.setTokens({
     accessToken: outcome.accessToken,
     refreshToken: outcome.refreshToken,
     expiresIn: outcome.expiresIn,
     scope: outcome.scope,
   });
-  await LocalStorage.setItem(ISSUER_STORAGE_KEY, stripped);
-  await LocalStorage.setItem(CLIENT_ID_STORAGE_KEY, clientId);
   if (config.fromServer) {
     await writeGrantRecord(stripped, {
       advertised: config.scopes,
@@ -192,8 +209,11 @@ async function refreshExistingTokens(refreshToken: string): Promise<string> {
     LocalStorage.getItem<string>(ISSUER_STORAGE_KEY),
     LocalStorage.getItem<string>(CLIENT_ID_STORAGE_KEY),
   ]);
-  if (!issuer || !clientId) throw new Error(REFRESH_STATE_MISSING);
-  const { tokenEndpoint } = await resolveAuthConfig(issuer);
+  const current = getIssuer();
+  if (!issuer || !clientId || !issuerMatches(issuer, current)) {
+    throw new Error(REFRESH_STATE_MISSING);
+  }
+  const { tokenEndpoint } = await resolveAuthConfig(current);
   const res = await fetch(tokenEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -258,7 +278,12 @@ export async function authorize(): Promise<string> {
   }
 
   const existing = await pkceClient.getTokens();
-  if (existing?.accessToken && !existing.isExpired()) {
+  const storedIssuer = await LocalStorage.getItem<string>(ISSUER_STORAGE_KEY);
+  if (
+    existing?.accessToken &&
+    !existing.isExpired() &&
+    issuerMatches(storedIssuer ?? undefined, issuer)
+  ) {
     const widened = await reconsentIfServerOffersMore(issuer, existing.scope);
     const token = widened ?? existing.accessToken;
     rememberSignedIn(token);

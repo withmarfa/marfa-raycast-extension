@@ -72,9 +72,7 @@ export function marfa(): MarfaClient {
       client = createClient({ baseUrl: url, credential: key });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new SetupError(
-        `Check the Server URL, and the API key or the sign-in. ${reason}.`,
-      );
+      throw new SetupError(`Check the Server URL, and the API key or the sign-in. ${reason}.`);
     }
     cached = { url, key, client };
   }

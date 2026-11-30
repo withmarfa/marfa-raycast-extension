@@ -13,3 +13,12 @@ export function normalizeServerUrl(value: string): string {
   const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   return stripTrailingSlash(withScheme);
 }
+
+/**
+ * A stored token may be sent only when its issuer was recorded and is this
+ * server. A missing issuer is not a match: the token was saved before the
+ * issuer, and the server may have changed since.
+ */
+export function issuerMatches(stored: string | undefined, issuer: string): boolean {
+  return typeof stored === 'string' && stripTrailingSlash(stored) === stripTrailingSlash(issuer);
+}

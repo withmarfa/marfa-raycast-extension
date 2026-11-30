@@ -33,3 +33,12 @@ export function afterExchangeFailure(err: unknown): RecoveryAction {
   if (isDeadClientError(err)) return 'discard-client-then-reauthenticate';
   return 'surface';
 }
+
+/**
+ * The browser closed before a code came back. A forgotten client fails on
+ * that page and never reaches the token endpoint, so the registration goes
+ * or the next launch presents the same id.
+ */
+export function afterAuthorizeFailure(): RecoveryAction {
+  return 'discard-client-then-reauthenticate';
+}
