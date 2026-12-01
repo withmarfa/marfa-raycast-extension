@@ -55,10 +55,19 @@ runs "an empty change" true
 
 # The gate on the job, read from the workflow.
 workflow="${root}/.github/workflows/ci.yml"
-gate="if: \${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}"
-check "build reads the answer" "$(grep -cF "${gate}" "${workflow}")" 1
-check "build keeps its job id, which is its check name" "$(grep -cE '^  build:$' "${workflow}")" 1
-check "build has no name that would change the check" "$(awk '/^  build:$/{f=1;next} /^  [a-z]/{f=0} f&&/^    name:/' "${workflow}" | wc -l | tr -d ' ')" 0
+held="github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'"
+# Only a held run may skip build: a skipped job is not reported under its name,
+# so the answer gates each step instead.
+check "only a held run skips build" "$(grep -cF "if: \${{ !(${held}) && !cancelled() }}" "${workflow}")" 1
+steps="$(awk '/^  build:$/{f=1;next} f&&/^      - /{n++} END{print n+0}' "${workflow}")"
+gated="$(grep -cF "      - if: \${{ needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}" "${workflow}")"
+check "every step of build reads the answer" "${gated}" "${steps}"
+# A job without the hold would run for Dependabot.
+jobs="$(awk '/^jobs:$/{f=1;next} f&&/^  [a-z_-]+:$/{n++} END{print n+0}' "${workflow}")"
+check "every job is held for Dependabot" "$(grep -cF "if: \${{ !(${held})" "${workflow}")" "${jobs}"
+check "build keeps its job id" "$(grep -cE '^  build:$' "${workflow}")" 1
+check "build is named for its check, except on a held run" "$(grep -cF "name: \${{ ${held} && 'Held CI' || 'build' }}" "${workflow}")" 1
+check "marking a pull request ready runs the workflow" "$(grep -cF "types: [opened, synchronize, reopened, ready_for_review]" "${workflow}")" 1
 check "the classifier runs in CI" "$(grep -cF "run: bash scripts/ci-changes.sh" "${workflow}")" 1
 check "the classifier's own test runs in CI" "$(grep -cF "run: bash scripts/ci-changes.test.sh" "${workflow}")" 1
 # Only the push trigger may filter: build is required on pull requests.
@@ -107,7 +116,7 @@ ci() { # ci <event> <base> <head>
   cat "${output}"
 }
 
-check "an instruction-only pull request skips the job" "$(ci pull_request "${base}" "${instructions}")" code=false
+check "an instruction-only pull request skips the build" "$(ci pull_request "${base}" "${instructions}")" code=false
 check "a source change runs it" "$(ci pull_request "${instructions}" "${source_change}")" code=true
 check "source moved into an agent directory runs it, for the deletion" "$(ci pull_request "${source_change}" "${moved_out}")" code=true
 check "a skill moved out of an agent directory runs it, for the addition" "$(ci pull_request "${moved_out}" "${moved_in}")" code=true
