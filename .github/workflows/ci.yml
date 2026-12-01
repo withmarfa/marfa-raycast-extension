@@ -2,12 +2,13 @@ name: CI
 
 # `build` is a required check, so the pull request trigger carries no filter: a
 # filtered-out workflow would leave the check pending and block the merge. The
-# `changes` job skips the build for a pull request that touches only files
-# nothing builds from. A push is required by nothing, so it filters here.
+# `changes` job answers false for a pull request that touches only files
+# nothing builds from, and `build` then skips every step. A push is required by
+# nothing, so it filters here.
 #
 # A run that Dependabot starts is held: both jobs are skipped, so it uses no
-# runner, and `build` is named `Held CI`, so the required check stays expected
-# and blocks a merge. To opt a pull request in, start a run yourself with
+# runner, and no `build` check is reported, so the required check stays
+# expected and blocks a merge. To opt a pull request in, start a run yourself with
 # `gh pr ready --undo <n> && gh pr ready <n>`, or push to its branch.
 # Rerunning a held run keeps Dependabot as the actor.
 on:
@@ -56,27 +57,38 @@ jobs:
   build:
     name: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && 'Held CI' || 'build' }}
     needs: changes
-    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    # Only a held run skips this job. GitHub does not evaluate the name of a job
+    # it skips, so skipping it on any other run would leave `build` unreported.
+    # The classifier's answer gates the steps instead.
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') && !cancelled() }}
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - if: ${{ needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}
+        uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - if: ${{ needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      - if: ${{ needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}
+        run: npm ci
 
-      - run: npm run typecheck
+      - if: ${{ needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}
+        run: npm run typecheck
 
-      - run: npm run lint
+      - if: ${{ needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}
+        run: npm run lint
 
       # Ahead of the build because it fails faster and says more when it does.
-      - run: npm test
+      - if: ${{ needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}
+        run: npm test
 
-      - run: npm run build
+      - if: ${{ needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}
+        run: npm run build
 
       # Which pull requests skip this job, so a wrong skip cannot ship quietly.
-      - run: bash scripts/ci-changes.test.sh
+      - if: ${{ needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}
+        run: bash scripts/ci-changes.test.sh

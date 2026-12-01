@@ -65,8 +65,8 @@ npm run build       # ray build -o ./dist
 ## CI
 
 - `build` runs typecheck, lint, tests, build, and the classifier's own test on GitHub's `ubuntu-latest` runner.
-- `build` is a required check. On a pull request, `scripts/ci-changes.sh` skips it when every path is root `AGENTS.md`, `CLAUDE.md`, `README.md`, or `LICENSE`, `docs/`, an agent directory, or a GitHub template; any other path builds. On a push, the workflow's `paths-ignore` decides. Never add `paths` to the pull request trigger: the check would stay pending and block the merge.
-- A run that Dependabot starts on a pull request is held: its jobs are skipped, and `build` is named `Held CI`, so the required `build` stays expected and blocks the merge. To run it, use `gh pr ready --undo <n> && gh pr ready <n>`, or push to the branch. Rerunning a held run keeps it held, and closing the pull request drops the update. A new job that a pull request can start needs the same condition.
+- `build` is a required check. On a pull request, it passes with every step skipped when `scripts/ci-changes.sh` finds that every path is root `AGENTS.md`, `CLAUDE.md`, `README.md`, or `LICENSE`, `docs/`, an agent directory, or a GitHub template; any other path builds. On a push, the workflow's `paths-ignore` decides. Never add `paths` to the pull request trigger: the check would stay pending and block the merge.
+- A run that Dependabot starts on a pull request is held: its jobs are skipped, so no `build` check is reported and the required one blocks the merge. To run it, use `gh pr ready --undo <n> && gh pr ready <n>`, or push to the branch. Rerunning a held run keeps it held, and closing the pull request drops the update. A new job that a pull request can start needs the same condition.
 - The npm cache stays on unconditionally. The runner keeps nothing between jobs, unlike the pnpm repositories, which condition theirs.
 
 ## Versions and releases
