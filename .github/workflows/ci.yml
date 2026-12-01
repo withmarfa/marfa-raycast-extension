@@ -4,8 +4,16 @@ name: CI
 # filtered-out workflow would leave the check pending and block the merge. The
 # `changes` job skips the build for a pull request that touches only files
 # nothing builds from. A push is required by nothing, so it filters here.
+#
+# A run that Dependabot starts is held: both jobs are skipped, so it uses no
+# runner, and `build` is named `Held CI`, so the required check stays expected
+# and blocks a merge. To opt a pull request in, start a run yourself with
+# `gh pr ready --undo <n> && gh pr ready <n>`, or push to its branch.
+# Rerunning a held run keeps Dependabot as the actor.
 on:
+  # `ready_for_review` is how a held pull request is opted in.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
     paths-ignore:
@@ -28,6 +36,7 @@ jobs:
   # build reads. Anything uncertain answers true.
   changes:
     name: Classify changes
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -45,8 +54,9 @@ jobs:
         run: bash scripts/ci-changes.sh
 
   build:
+    name: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && 'Held CI' || 'build' }}
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:

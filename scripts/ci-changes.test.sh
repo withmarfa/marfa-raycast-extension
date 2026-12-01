@@ -55,10 +55,15 @@ runs "an empty change" true
 
 # The gate on the job, read from the workflow.
 workflow="${root}/.github/workflows/ci.yml"
-gate="if: \${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}"
+held="github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'"
+gate="if: \${{ !(${held}) && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}"
 check "build reads the answer" "$(grep -cF "${gate}" "${workflow}")" 1
-check "build keeps its job id, which is its check name" "$(grep -cE '^  build:$' "${workflow}")" 1
-check "build has no name that would change the check" "$(awk '/^  build:$/{f=1;next} /^  [a-z]/{f=0} f&&/^    name:/' "${workflow}" | wc -l | tr -d ' ')" 0
+# A job without the hold would run for Dependabot.
+jobs="$(awk '/^jobs:$/{f=1;next} f&&/^  [a-z_-]+:$/{n++} END{print n+0}' "${workflow}")"
+check "every job is held for Dependabot" "$(grep -cF "if: \${{ !(${held})" "${workflow}")" "${jobs}"
+check "build keeps its job id" "$(grep -cE '^  build:$' "${workflow}")" 1
+check "build is named for its check, except on a held run" "$(grep -cF "name: \${{ ${held} && 'Held CI' || 'build' }}" "${workflow}")" 1
+check "marking a pull request ready runs the workflow" "$(grep -cF "types: [opened, synchronize, reopened, ready_for_review]" "${workflow}")" 1
 check "the classifier runs in CI" "$(grep -cF "run: bash scripts/ci-changes.sh" "${workflow}")" 1
 check "the classifier's own test runs in CI" "$(grep -cF "run: bash scripts/ci-changes.test.sh" "${workflow}")" 1
 # Only the push trigger may filter: build is required on pull requests.
