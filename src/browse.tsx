@@ -33,7 +33,6 @@ import {
 import { sameIds } from './requests';
 import { useRegistry } from './use-registry';
 
-// Search never matches the Trash, so every choice but Trash is one it answers.
 const STATES: Array<{ value: BrowseState; title: string }> = [
   { value: 'active', title: 'Active' },
   { value: 'archived', title: 'Archived' },
@@ -49,16 +48,6 @@ const TIERS: Array<{ value: TierFilter; title: string }> = [
 
 const ALL_TYPES = '';
 
-/**
- * Every item, newest change first under the day it changed, and full-text
- * search on the same bar.
- *
- * An empty bar walks the list page by page; typing hands the text to the
- * server's search, which reaches past the loaded pages, except in the Trash,
- * which the search index leaves out. The list is read again on every open, so
- * a change made in another app shows the next time Browse is opened, or at
- * once with Refresh.
- */
 function Browse() {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string>();
@@ -67,13 +56,12 @@ function Browse() {
   const [tier, setTier] = useCachedState<TierFilter>('browse-tier', 'all');
   const [showingDetail, setShowingDetail] = useCachedState('browse-show-detail', true);
 
-  // Silent on failure: whatever stops the registry stops the listing too,
-  // which says so, and without it types read by their identifiers.
+  // Silent on failure: whatever stops the registry stops the listing too, which says so.
   const types = useRegistry();
   const registry = types.registry;
 
-  // The server's search index leaves out the Trash, so in the Trash typed text
-  // filters the loaded rows instead of asking the server.
+  // The server's search never matches the Trash (the contract's `GET /search` statements), so
+  // there typed text filters the loaded rows instead.
   const searching = query !== '' && state !== 'trashed';
 
   const listing = useCachedPromise(
@@ -98,7 +86,6 @@ function Browse() {
 
   const search = useCachedPromise(
     (q: string, typeFilter: string, stateFilter: BrowseState, tierFilter: TierFilter) =>
-      // Search never reaches the Trash, which is listed instead.
       stateFilter === 'trashed'
         ? Promise.resolve([])
         : searchItems({
@@ -114,8 +101,6 @@ function Browse() {
 
   const active = searching ? search : listing;
   const entries = active.data ?? [];
-  // A failed refresh over rows already shown is a toast; with nothing to show,
-  // the empty view explains it instead.
   const hasEntries = entries.length > 0;
   useEffect(() => {
     if (active.error && hasEntries) void showFailure(active.error, 'Refreshing');
@@ -149,9 +134,8 @@ function Browse() {
     const toast = await showToast({ style: Toast.Style.Animated, title: 'Emptying the Trash' });
     let started;
     try {
-      // Stop early, with nothing sent, when the Trash is no longer what the
-      // person confirmed. A change after this count is held off by the ids
-      // the purge names, and reported from the job.
+      // Stop before sending if the Trash is not what was confirmed. A change after this count is
+      // held off by the ids the purge names, and reported from the job.
       const now = await countTrash();
       if (!sameIds(now.ids, counted.ids)) {
         toast.style = Toast.Style.Failure;
@@ -246,7 +230,6 @@ function Browse() {
   ]
     .filter(Boolean)
     .join(', ');
-  // Until the first answer arrives, an empty list is loading, not empty.
   const answered = active.data !== undefined || active.error !== undefined;
 
   const row = (entry: Entry) => (
@@ -303,7 +286,7 @@ function Browse() {
           actions={<ActionPanel>{listActions}</ActionPanel>}
         />
       ) : searching ? (
-        // Search answers in order of relevance, which day headings would scatter.
+        // Relevance order, which day headings would scatter.
         entries.map(row)
       ) : (
         groupByDay(entries, (entry) => entry.item.updated_at).map(([day, rows]) => (

@@ -44,33 +44,19 @@ type Values = Record<string, Value>;
 
 const TYPE_FIELD = 'type';
 
-/**
- * The capture form for any type, built from what the registry says the type
- * is. Every control is controlled, so switching type keeps what was typed
- * under the same field names, and Insert Clipboard can reach the body.
- */
+// Every control is controlled, so switching type keeps what was typed under the same field names.
 export function CaptureForm(props: {
   registry: Registry;
   registryLoading: boolean;
   initialType: string;
-  /** Whether the form keeps a draft when closed, and the draft it was reopened with. */
   enableDrafts?: boolean;
   draftValues?: Form.Values;
-  /** The text the form was opened from, to seed fields by what they are. */
   clipboard?: ClipboardSnapshot;
-  /** Offers Fill from Clipboard, which starts the form again from what is copied. */
   canUseClipboard?: boolean;
   navigationTitle?: string;
-  /** Holds the form to its initial type, for a capture that only makes sense as one. */
   lockType?: boolean;
-  /** Edges the new item draws, written with it, such as an annotation's reference. */
   edges?: Record<string, string[]>;
-  /**
-   * One edge drawn after the item is written, for an edge carrying properties
-   * the inline edges cannot, such as a reply's place in its thread.
-   */
   link?: { edgeType: string; to: string; properties?: Record<string, unknown> };
-  /** Called with the new item's label once saved; without it, a HUD closes Raycast. */
   onCaptured?: (label: string) => Promise<void>;
   submitTitle?: string;
 }) {
@@ -93,15 +79,12 @@ export function CaptureForm(props: {
   const typeId = typeof values[TYPE_FIELD] === 'string' ? values[TYPE_FIELD] : props.initialType;
   const model = captureFormModel(registry, typeId);
   const { plan } = model;
-  // A hidden field holding a value (from a draft, or typed before a type
-  // switch) opens the section, so nothing is sent that is not on screen and
-  // nothing typed is dropped.
+  // A hidden field holding a value (from a draft, or typed before a type switch) opens the
+  // section, so nothing is sent that is not on screen and nothing typed is dropped.
   const hiddenWithValue = plan.secondary.some((field) => hasValue(values[field.name]));
   const expanded = showAll || hiddenWithValue;
   const rendered = [...plan.primary, ...(expanded ? plan.secondary : [])];
 
-  // A field nobody has set yet reads its seed from the clipboard, then its
-  // control's own starting value; typing replaces both.
   function valueOf(field: PlannedField): Value {
     if (field.name in values) return values[field.name];
     const seed = clipboard
@@ -212,7 +195,6 @@ export function CaptureForm(props: {
             properties: props.link.properties,
           });
         } catch (error) {
-          // The item stands on its own; only the link failed, and saying so is all that is left.
           await toast.hide();
           await showFailure(error, `Saved the ${label.toLowerCase()}, but linking it`);
           if (props.onCaptured) await props.onCaptured(label);
@@ -255,8 +237,6 @@ export function CaptureForm(props: {
     set(bodyTarget.name, before ? `${before}\n\n${text}` : text);
   }
 
-  // What is copied decides the type the way a selection does, except that a
-  // copied file beats the type, and only fields nobody has set take its seeds.
   async function fillFromClipboard() {
     const snapshot = await readClipboard();
     if (!snapshot.text.trim() && !snapshot.file) {
@@ -303,7 +283,7 @@ export function CaptureForm(props: {
               onAction={fillFromClipboard}
             />
           )}
-          {/* Expands only: a collapsed section's controls would stop counting, and what was typed there with them. */}
+          {/* Expand only: collapsing would unmount the controls and lose what was typed there. */}
           {plan.secondary.length > 0 && !expanded && (
             <Action
               title={`Show ${String(plan.secondary.length)} More Fields`}
@@ -407,11 +387,8 @@ export function CaptureForm(props: {
   );
 }
 
-/**
- * Every IANA zone the runtime knows, the device's first, and the zone already
- * held when the runtime spells it otherwise (it lists `Europe/Kiev`, not
- * `Europe/Kyiv`), so a stored zone is never an option the list lacks.
- */
+// Node's `Intl.supportedValuesOf('timeZone')` lists `Europe/Kiev`, not `Europe/Kyiv` (checked on
+// Node 26), so a stored zone the list spells otherwise is added, never lost.
 function zoneOptions(device: string, held: string): string[] {
   const all =
     typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
@@ -419,7 +396,6 @@ function zoneOptions(device: string, held: string): string[] {
   return held && !zones.includes(held) ? [held, ...zones] : zones;
 }
 
-/** A draft hands a date back as a string; one that does not parse is dropped rather than guessed. */
 function reviveDate(value: Value): Date | null {
   if (value instanceof Date) return value;
   if (typeof value !== 'string' || !value) return null;

@@ -11,11 +11,6 @@ type Input = {
   type?: string;
 };
 
-/**
- * The types this server holds, or one type's fields with what each takes and
- * whether it is required, inherited fields included. Servers register their
- * own types, so the set cannot be known in advance.
- */
 export default async function tool(input: Input) {
   let registry;
   try {

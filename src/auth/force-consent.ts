@@ -1,8 +1,5 @@
-/**
- * A consent screen owed on the next launch. The browser round trip has to
- * run inside the command Raycast is waiting on. An action that awaits it is
- * popped, and the redirect comes back to a worker that has gone.
- */
+// The consent round trip must run inside the command Raycast is waiting on: an action that
+// awaits it is popped, and the redirect comes back to a worker that has gone.
 import { LocalStorage } from '@raycast/api';
 import { normalizeServerUrl } from './issuer';
 
@@ -18,10 +15,7 @@ export async function consentIsOwed(issuer: string): Promise<boolean> {
   return Boolean(await LocalStorage.getItem<boolean>(forceConsentStorageKey(issuer)));
 }
 
-/**
- * Clear the flag only after the exchange. Clearing it first would drop a
- * question the person backed out of.
- */
+// Cleared only after the exchange, so backing out of the consent screen keeps it owed.
 export async function spendOnCompletedExchange<T>(
   issuer: string,
   exchange: () => Promise<T>,

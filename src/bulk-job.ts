@@ -1,18 +1,11 @@
 import type { BulkJob } from './marfa';
 
-/**
- * Emptying the Trash runs as a job on the server: the request answers at once
- * and the job is read until it finishes. Pure, with the reading and waiting
- * passed in, so the loop and what it reports are tested without a server.
- */
-
 const FINISHED: ReadonlySet<string> = new Set(['completed', 'failed', 'canceled']);
 
 function isFinished(job: BulkJob): boolean {
   return FINISHED.has(job.status);
 }
 
-/** Follows a job until it finishes, or answers it as it stands when the wait runs out. */
 export async function followJob(
   job: BulkJob,
   read: (id: string) => Promise<BulkJob>,
@@ -27,17 +20,11 @@ export async function followJob(
   return current;
 }
 
-/** Said when the Trash no longer holds what the person confirmed and nothing was deleted. */
 export const TRASH_CHANGED = {
   title: 'The Trash changed since it was counted',
   message: 'Nothing was deleted. Empty it again to confirm what is there now.',
 } as const;
 
-/**
- * What a finished, or still running, job says to the person. `confirmed` is
- * how many items they agreed to delete: the server leaves any of them that
- * left the Trash meanwhile, so the job can match fewer.
- */
 export function describeJob(
   job: BulkJob,
   confirmed?: number,

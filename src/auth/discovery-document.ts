@@ -1,9 +1,3 @@
-/**
- * What a discovery document may be used for. Pure: fetching it is elsewhere.
- *
- * The issuer has to be the server the person set. An endpoint on another
- * origin, or on plain HTTP when that server is HTTPS, is ignored.
- */
 import { chooseScopes } from './scopes';
 import { stripTrailingSlash } from './issuer';
 
@@ -20,7 +14,6 @@ export interface ResolvedDiscovery {
   tokenEndpoint: string;
   registrationEndpoint: string;
   scopes: string[];
-  /** False when the document is missing or names a different issuer. */
   fromServer: boolean;
 }
 
@@ -29,7 +22,7 @@ function supportedScopes(doc: DiscoveryDocument): string[] | undefined {
   return doc.scopes_supported.filter((scope): scope is string => typeof scope === 'string');
 }
 
-/** The document's `issuer` is this server, scheme and path included. */
+// The document's issuer must be the server the person set, scheme and path included.
 export function discoveryMatchesIssuer(doc: DiscoveryDocument, issuer: string): boolean {
   if (typeof doc.issuer !== 'string') return false;
   try {
@@ -42,7 +35,7 @@ export function discoveryMatchesIssuer(doc: DiscoveryDocument, issuer: string): 
   }
 }
 
-/** An endpoint on this issuer. Anything else, including an HTTP downgrade, uses the fallback. */
+// A foreign origin or an HTTP downgrade is ignored, so a discovery document cannot send sign-in elsewhere.
 export function endpointOnIssuer(value: unknown, issuer: string, fallbackPath: string): string {
   const fallback = `${stripTrailingSlash(issuer)}${fallbackPath}`;
   if (typeof value !== 'string') return fallback;

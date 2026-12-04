@@ -1,9 +1,3 @@
-/**
- * Endpoints and scopes from the server's RFC 8414 document.
- *
- * The issuer is the server's own origin. The document is
- * `GET /.well-known/oauth-authorization-server`.
- */
 import { LocalStorage } from '@raycast/api';
 import {
   discoveryMatchesIssuer,
@@ -50,8 +44,7 @@ export async function resolveAuthConfig(
   issuer: string,
   options: { refresh?: boolean } = {},
 ): Promise<MarfaAuthConfig> {
-  // A failed re-read keeps the cached document. The fallback is narrower
-  // than a day-old copy of what this server actually offers.
+  // A failed refresh falls back to the cached document, not the built-in defaults, which are narrower.
   const doc = options.refresh
     ? ((await fetchDocument(issuer)) ?? (await readCache(issuer)))
     : ((await readCache(issuer)) ?? (await fetchDocument(issuer)));

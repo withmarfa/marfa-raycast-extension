@@ -3,23 +3,12 @@ import TurndownService from 'turndown';
 import type { PlannedField } from './capture-plan';
 import { BOOKMARK_TYPE, FILE_TYPE, IMAGE_TYPE } from './display';
 
-/**
- * What is on the clipboard, and where each part of it belongs. Pure: reading
- * the clipboard itself is the command's job.
- */
-
 export interface ClipboardSnapshot {
   text: string;
   html: string;
-  /** A copied file's path, as the clipboard offers it: a path or a `file://` URL. */
   file: string | null;
 }
 
-/**
- * What a selection starts a capture with: its text alone, so it makes a note
- * or a bookmark even while a file sits on the clipboard. Null when nothing is
- * selected or the selection is blank.
- */
 export function selectionSnapshot(selection: string | undefined): ClipboardSnapshot | null {
   if (!selection?.trim()) return null;
   return { text: selection, html: '', file: null };
@@ -35,17 +24,10 @@ export function isWebUrl(value: string): boolean {
   }
 }
 
-/**
- * Elements that carry formatting a note can keep. Copied text with none of
- * them, such as code from an editor whose HTML is styled spans, reads better
- * as its plain text than as markdown with every `*` and `_` escaped.
- */
+// Without one of these, plain text beats markdown with every `*` and `_` escaped.
 const FORMATTING = /<(h[1-6]|strong|b|em|i|a\s[^>]*href|ul|ol|blockquote|pre|table|hr)\b/i;
 
-/**
- * The part of a DOM node the rules read. Turndown parses with its own DOM in
- * Node, and this project compiles without the browser's DOM types.
- */
+// The part of a DOM node the rules read: turndown parses with its own DOM (domino) in Node, and this project has no browser DOM types.
 interface Element {
   nodeName: string;
   textContent: string | null;
@@ -68,9 +50,8 @@ function converter(): TurndownService {
     hr: '---',
   });
   turndown.remove(['head', 'meta', 'style', 'script', 'title', 'noscript']);
-  // Code is fenced as its text, whether or not a `<code>` sits inside the
-  // `<pre>`: highlighters copy as `<pre>` of colored spans, and turndown fences
-  // only `pre > code`, escaping the rest.
+  // Turndown 7.2.5 fences only `pre > code` and escapes the rest, but highlighters copy a
+  // `<pre>` of coloured spans.
   turndown.addRule('preformatted', {
     filter: (node) => element(node).nodeName === 'PRE',
     replacement: (_content, node) => {
@@ -79,7 +60,6 @@ function converter(): TurndownService {
       return `\n\n${fence}\n${code}\n${fence}\n\n`;
     },
   });
-  // A table as a markdown table, its first row the header, each cell's text on one line.
   turndown.addRule('table', {
     filter: (node) => element(node).nodeName === 'TABLE',
     replacement: (_content, node) => {
@@ -92,21 +72,20 @@ function converter(): TurndownService {
       return `\n\n${[line(head), line(Array(width).fill('---')), ...body.map(line)].join('\n')}\n\n`;
     },
   });
-  // Google Docs wraps a whole copy in a `<b>` it styles back to normal weight.
+  // Google Docs wraps a whole copy in a `<b>` styled back to normal weight.
   turndown.addRule('unboldened', {
     filter: (node) =>
       element(node).nodeName === 'B' &&
       /font-weight:\s*normal/i.test(element(node).getAttribute('style') ?? ''),
     replacement: (content) => content,
   });
-  // An inlined image is its bytes as base64, which does not belong in a note's text.
   turndown.addRule('inlineImage', {
     filter: (node) =>
       element(node).nodeName === 'IMG' &&
       (element(node).getAttribute('src') ?? '').startsWith('data:'),
     replacement: () => '',
   });
-  // One space after a list marker, as the other apps write lists, rather than turndown's three.
+  // Turndown 7.2.5 puts three spaces after a list marker; one is used here.
   turndown.addRule('listItem', {
     filter: 'li',
     replacement: (content, node, options) => {
@@ -148,10 +127,8 @@ function tableRows(table: Element): string[][] {
   return rows.filter((row) => row.length > 0);
 }
 
-/** The `<b>` Google Docs wraps a whole copy in, which formats nothing. */
 const UNBOLDENED = /<b\b[^>]*font-weight:\s*normal[^>]*>/gi;
 
-/** Copied HTML as markdown, or nothing when it carries no formatting to keep. */
 export function htmlToMarkdown(html: string): string | undefined {
   if (!FORMATTING.test(html.replace(UNBOLDENED, ''))) return undefined;
   const markdown = converter()
@@ -161,7 +138,6 @@ export function htmlToMarkdown(html: string): string | undefined {
   return markdown || undefined;
 }
 
-/** The text a body takes from the clipboard: its HTML as markdown where that says more. */
 export function clipboardBody(snapshot: Pick<ClipboardSnapshot, 'text' | 'html'>): string {
   const text = snapshot.text.trim();
   if (!snapshot.html.trim()) return text;
@@ -193,7 +169,6 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   zip: 'application/zip',
 };
 
-/** A copied path or `file://` URL as a path. */
 export function filePath(pathOrUrl: string): string {
   return pathOrUrl.startsWith('file://') ? fileURLToPath(pathOrUrl) : pathOrUrl;
 }
@@ -204,10 +179,6 @@ export function mimeForFile(path: string): string {
   return MIME_BY_EXTENSION[extension] ?? 'application/octet-stream';
 }
 
-/**
- * What a copied file becomes: an image as an image, anything else as a file,
- * named by its file name.
- */
 export function captureFromFile(pathOrUrl: string): {
   path: string;
   type: string;
@@ -220,19 +191,12 @@ export function captureFromFile(pathOrUrl: string): {
   return { path, type: mimeType.startsWith('image/') ? IMAGE_TYPE : FILE_TYPE, mimeType, title };
 }
 
-/** The type a clipboard suggests: a file beats the preference, and a lone link is a bookmark. */
 export function clipboardType(snapshot: ClipboardSnapshot, preferred: string): string {
   if (snapshot.file) return captureFromFile(snapshot.file).type;
   if (isWebUrl(snapshot.text.trim())) return BOOKMARK_TYPE;
   return preferred;
 }
 
-/**
- * Which field on any type the clipboard belongs in, keyed on what the field
- * is rather than on a type: a link to the type's one URL field (a cover or a
- * source is not the page itself), or to the title of a type with none, a
- * file's name to the title, and the text to the body.
- */
 export function clipboardSeed(
   snapshot: ClipboardSnapshot,
   field: PlannedField,

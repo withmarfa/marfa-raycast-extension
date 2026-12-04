@@ -15,13 +15,6 @@ import { ReauthorizeAction } from './components/ReauthorizeAction';
 import { describeFailure, type Failure } from './failure';
 import { currentKey, getInstance, serverUrl, type ApiKey } from './marfa';
 
-/**
- * Whether the extension can work, and against what: the server it points at,
- * the contract the server speaks beside the one this build reads, and the key
- * as the server holds it: its label and what it may read and write. The
- * server's description needs no key, so a refused key still shows which
- * server refused it.
- */
 function Status() {
   const instance = usePromise(getInstance, [], { onError: () => undefined });
   const key = usePromise(currentKey, [], { onError: () => undefined });
@@ -101,7 +94,6 @@ function keyTag(isLoading: boolean, failure: Failure | undefined): { text: strin
   return { text: 'Not checked', color: Color.SecondaryText };
 }
 
-/** What the key may do, as the server holds it: the maps it names and any permission beyond them. */
 function KeyGrants({ apiKey }: { apiKey: ApiKey }) {
   const permissions = apiKey.permissions ?? [];
   const maps: Array<[string, Record<string, string> | undefined]> = [

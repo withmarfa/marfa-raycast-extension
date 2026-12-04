@@ -1,12 +1,5 @@
-/**
- * What a refused token endpoint costs. A dead client has to be forgotten or
- * the next sign-in presents the same id and the authorize page never comes
- * back to Raycast. A dead grant signs in again with the client it has.
- */
-
 export type RecoveryAction = 'reauthenticate' | 'discard-client-then-reauthenticate' | 'surface';
 
-/** Thrown when a refresh has no issuer or client id stored beside it. */
 export const REFRESH_STATE_MISSING = 'refresh_state_missing';
 
 function codeOf(err: unknown): string | undefined {
@@ -15,7 +8,8 @@ function codeOf(err: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined;
 }
 
-/** The authorize page answers an unknown client with `invalid_client` and does not redirect back. */
+// The server's authorize page shows an error for an unknown client instead of redirecting back,
+// so a dead client must be forgotten or every sign-in repeats the same id.
 export function isDeadClientError(err: unknown): boolean {
   return codeOf(err) === 'invalid_client';
 }
@@ -28,17 +22,13 @@ export function afterRefreshFailure(err: unknown): RecoveryAction {
   return 'surface';
 }
 
-/** One browser round trip. The caller clears a dead client and lets the next launch register. */
 export function afterExchangeFailure(err: unknown): RecoveryAction {
   if (isDeadClientError(err)) return 'discard-client-then-reauthenticate';
   return 'surface';
 }
 
-/**
- * The browser closed before a code came back. A forgotten client fails on
- * that page and never reaches the token endpoint, so the registration goes
- * or the next launch presents the same id.
- */
+// A dead client fails on the authorize page and never reaches the token endpoint, so a browser
+// closed before a code came back is treated as a dead client.
 export function afterAuthorizeFailure(): RecoveryAction {
   return 'discard-client-then-reauthenticate';
 }

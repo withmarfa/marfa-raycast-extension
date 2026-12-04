@@ -17,10 +17,6 @@ type Input = {
   limit?: number;
 };
 
-/**
- * The most recently changed items, newest first, as full rows: for "what did
- * I save lately" and "my open tasks", where there are no words to search for.
- */
 export default async function tool(input: Input) {
   try {
     await ensureSignedIn();

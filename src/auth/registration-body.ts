@@ -1,14 +1,7 @@
-/**
- * Dynamic client registration.
- *
- * A registration that names no scope is stored for the owner's content and
- * edges only. The authorize request then cannot grow past that ceiling, so
- * the scope here is the same set the sign-in asks for.
- */
 export interface RegistrationBodyParams {
   clientName: string;
   redirectUri: string;
-  /** Space-delimited. Consent still decides; this is only the ceiling. */
+  /** Space-delimited. Without one the server registers data scopes only, a ceiling the sign-in cannot exceed. */
   scope: string;
 }
 

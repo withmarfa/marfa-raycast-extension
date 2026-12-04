@@ -4,24 +4,13 @@ import { alwaysShownFields, captureDefaults, FORM_FIELD_PREFIX } from './capture
 import type { Registry } from './display';
 import { toTitleCase } from './schema-fields';
 
-/**
- * The capture form for one type, as the views render it: the plan, with what
- * a note and a file each change about it. Pure, so the shape of every form is
- * tested without Raycast.
- */
 export interface CaptureFormModel {
   typeId: string;
   plan: FormPlan;
-  /**
-   * A note is written as its body and named by its first line, as every app
-   * names one, so its form leads with the body alone and offers no title.
-   */
   isNote: boolean;
-  /** The type holds an uploaded file, so the form offers a picker in place of its fields. */
   takesFile: boolean;
   titleField?: string;
   bodyField?: string;
-  /** Where a copied link goes: the field named `url`, or else the first URL field declared. */
   urlField?: string;
 }
 
@@ -50,7 +39,6 @@ export function captureFormModel(registry: Registry, typeId: string): CaptureFor
   };
 
   if (isNote) {
-    // Everything but the body and what the type requires goes behind the toggle.
     const lead = (field: PlannedField) => field.name === bodyField || field.required;
     const all = [...plan.primary, ...plan.secondary];
     // A note is writable before the registry arrives, or when it cannot be read.
@@ -83,7 +71,6 @@ export function captureFormModel(registry: Registry, typeId: string): CaptureFor
   };
 }
 
-/** What a control holds before anyone touches it. */
 export function initialValue(
   field: PlannedField,
   typeId: string,
@@ -108,5 +95,4 @@ export function initialValue(
   }
 }
 
-/** Fields named like a time zone, which get the zone list rather than a text box. */
 export const ZONE_FIELDS: ReadonlySet<string> = new Set(['timezone', 'end_timezone']);

@@ -22,12 +22,6 @@ async function loadImage(
   return path ? previewUrl(path, height || undefined) : null;
 }
 
-/**
- * The address a picture can be drawn from, once it is ready. A stored image is
- * fetched into a file only while `enabled`, so a list fetches the row in view
- * and not every row it holds. A failure leaves no address, and the page goes
- * without a picture rather than reporting one.
- */
 export function useImageUrl(
   source: ImageSource | null,
   enabled: boolean,

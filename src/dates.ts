@@ -1,20 +1,13 @@
-/**
- * Dates as a person at this machine would write them, in its own locale and
- * zone. `05/09` is a different day in each of two locales, so nothing here
- * names one.
- */
+// Locale and zone are the machine's: `05/09` is a different day in different locales.
 
-/** A day as a list heading: Today, Yesterday, a weekday within the week, or the date. */
 export function formatDay(iso: string, now = new Date()): string {
   const date = new Date(iso);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  // Rounded, not floored: two local midnights are 23 or 25 hours apart across
-  // a clock change, and the quantity is always a whole number of days.
+  // Rounded, not floored: two local midnights are 23 or 25 hours apart across a clock change.
   const days = Math.round((today.getTime() - day.getTime()) / 86_400_000);
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
-  // Only the week just gone; a date ahead of today is never a weekday name.
   if (days > 1 && days < 7) return date.toLocaleDateString(undefined, { weekday: 'long' });
   if (date.getFullYear() === now.getFullYear()) {
     return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -39,7 +32,6 @@ export function formatRelative(iso: string | null | undefined, now = Date.now())
   return formatDay(iso, new Date(now));
 }
 
-/** Rows grouped under the day each falls on, keeping their order. */
 export function groupByDay<T>(
   rows: T[],
   at: (row: T) => string,

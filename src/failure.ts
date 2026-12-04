@@ -1,31 +1,13 @@
 import { ContractMismatchError } from '@withmarfa/client';
 
-/**
- * Every way a call to the server can fail, sorted by what the person can do
- * about it.
- *
- * Pure, so the sorting is tested without Raycast. The views decide how to show
- * each kind: a setup failure owns the screen, since nothing on it can work
- * until the preferences or the server change, and anything else is a toast
- * over what is already there.
- */
-
 export type FailureKind =
-  /** The server speaks another contract; this build cannot read it. */
   | 'contract'
-  /** The preferences name no server this extension can use. */
   | 'setup'
-  /** Nothing answered at the URL. */
   | 'unreachable'
-  /** The key was refused. */
   | 'unauthorized'
-  /** The key is valid and does not reach what was asked. */
   | 'forbidden'
-  /** Someone else changed the item and this edit could not be merged. */
   | 'conflict'
-  /** The item is no longer there to change. */
   | 'gone'
-  /** Anything else, in the server's own words where it gave any. */
   | 'refused';
 
 export interface Failure {
@@ -34,7 +16,6 @@ export interface Failure {
   message: string;
 }
 
-/** A refusal the server answered, with its error envelope where it sent one. */
 export class MarfaRequestError extends Error {
   readonly status: number;
   readonly code: string;
@@ -50,11 +31,7 @@ export class MarfaRequestError extends Error {
   }
 }
 
-/**
- * The preferences cannot name a server: a URL the client will not send to, or
- * a key no header can carry. The message never repeats the key, since it ends
- * up on screen.
- */
+// The message never repeats the key, since it ends up on screen.
 export class SetupError extends Error {
   constructor(message: string) {
     super(message);
@@ -77,7 +54,6 @@ export const SETUP_KINDS: ReadonlySet<FailureKind> = new Set([
   'unauthorized',
 ]);
 
-/** The refusals that carry the server's current copy of the item. */
 const COLLISION_CODES = new Set(['version_conflict', 'ancestor_unavailable']);
 
 export function describeFailure(error: unknown): Failure {
@@ -95,9 +71,8 @@ export function describeFailure(error: unknown): Failure {
     return { kind: 'setup', title: 'The preferences need a change', message: error.message };
   }
   if (error instanceof MarfaRequestError) return describeRefusal(error);
-  // fetch reports every transport failure as this one TypeError, the cause
-  // saying which. The client refuses redirects, which lands here too, and
-  // means the URL is not the server's own address.
+  // Node's fetch reports every transport failure as this TypeError, the cause saying which. The
+  // client refuses redirects, which surface as cause `unexpected redirect` (checked on Node 26).
   if (error instanceof TypeError && error.message === 'fetch failed') {
     const cause = error.cause instanceof Error ? error.cause.message : '';
     if (cause === 'unexpected redirect') {
@@ -156,8 +131,6 @@ function describeRefusal(error: MarfaRequestError): Failure {
       message: 'It was moved to Trash or deleted elsewhere.',
     };
   }
-  // A job the server no longer holds: the Trash was emptied meanwhile, or the
-  // server forgot a finished job. The URL is right.
   if (error.code === 'bulk_job_not_found') {
     return {
       kind: 'gone',
@@ -165,8 +138,7 @@ function describeRefusal(error: MarfaRequestError): Failure {
       message: 'The server no longer knows this job. Refresh to see what the Trash holds.',
     };
   }
-  // A route the server does not have, or a 404 from something that is not a
-  // Marfa server at all: the URL points at the wrong place.
+  // Any other 404 is no Marfa route, so the URL is wrong. The not-found codes above come first.
   if (error.status === 404) {
     return {
       kind: 'setup',
@@ -192,7 +164,6 @@ function describeRefusal(error: MarfaRequestError): Failure {
   return { kind: 'refused', title: 'The server refused', message: error.message };
 }
 
-/** The permission a `403` names as the one the key lacks, such as `items.purge`. */
 function requiredScope(error: unknown): string | undefined {
   if (!(error instanceof MarfaRequestError) || error.status !== 403) return undefined;
   const details = (error.body as { error?: { details?: { required_scope?: unknown } } } | undefined)
@@ -200,10 +171,6 @@ function requiredScope(error: unknown): string | undefined {
   return typeof details?.required_scope === 'string' ? details.required_scope : undefined;
 }
 
-/**
- * The fields a refused write names, each with the server's reason, so a form
- * marks the field rather than only saying the write failed.
- */
 export function refusedFields(error: unknown): Record<string, string> | undefined {
   if (!(error instanceof MarfaRequestError)) return undefined;
   const envelope = (error.body as { error?: { details?: { errors?: unknown } } } | undefined)
@@ -212,7 +179,7 @@ export function refusedFields(error: unknown): Record<string, string> | undefine
   if (!Array.isArray(errors)) return undefined;
   const fields: Record<string, string> = {};
   for (const entry of errors) {
-    // The item doors name the field; others name its path, such as `sources.0`.
+    // The item doors name `field`; others name `path`, such as `sources.0`.
     const {
       field: named,
       path,
@@ -230,11 +197,6 @@ export function refusedFields(error: unknown): Record<string, string> | undefine
   return Object.keys(fields).length > 0 ? fields : undefined;
 }
 
-/**
- * The server's copy of an item a refused edit could not be merged with, from
- * the refusal's `current` snapshot, so the person sees what is there now
- * beside what they wrote.
- */
 export function conflictCurrent(
   error: unknown,
 ): { version: number; properties: Record<string, unknown> } | undefined {

@@ -35,7 +35,6 @@ import { type ApiKey, createKey, type KeyBody, type Tier, updateKey } from '../m
 type Errors = Partial<Record<string, string>>;
 const CUSTOM = 'custom';
 
-/** A reach in the words the form uses, for showing what a preset will hold before it is minted. */
 function describeReach(reach: KeyReach): string {
   const parts = MAPS.flatMap((map) => {
     const lines = formatMap(reach[map.field]);
@@ -46,10 +45,6 @@ function describeReach(reach: KeyReach): string {
   return parts.join('\n');
 }
 
-/**
- * A refused key write, marked on its field where it has one and told in the
- * refusal's own words; anything else as any failure is.
- */
 async function showKeyRefusal(
   error: unknown,
   doing: string,
@@ -82,8 +77,6 @@ function ReachFields({
     <>
       <Form.Separator />
       {hostPermissionsAreFixed(start.permissions) ? (
-        // Shown, not sent. Naming connectors.host on an update is refused,
-        // and leaving it out of the list would take the host's permission.
         <Form.Description
           title="Permissions"
           text={`${(start.permissions ?? []).join(', ')}\n\nThis key holds connectors.host, which only the server can give. Its permissions stay as they are.`}
@@ -118,7 +111,6 @@ function ReachFields({
             onChange={() => onEdit(map.field)}
           />
         ) : (
-          // Shown, not sent: lines could not give back exactly what is stored.
           <Form.Description
             key={map.field}
             title={map.title}
@@ -148,10 +140,6 @@ function TierField({ value }: { value?: Tier }) {
   );
 }
 
-/**
- * Mints a key from a preset or a custom reach. The presets are read from the
- * key doing the minting, since a key cannot give more than it holds.
- */
 export function CreateKeyForm({ creator, onCreated }: { creator: ApiKey; onCreated: () => void }) {
   const { pop, push } = useNavigation();
   const [preset, setPreset] = useState<string>('content-write');
@@ -196,7 +184,7 @@ export function CreateKeyForm({ creator, onCreated }: { creator: ApiKey; onCreat
       });
       await toast.hide();
       onCreated();
-      // In the form's place, so going back from the key lands on the list rather than on a form already used.
+      // Replaces the form, so going back from the new key lands on the list, not a used form.
       pop();
       push(<KeyCreated label={created.label} secret={created.key} />);
     } catch (error) {
@@ -253,7 +241,6 @@ export function CreateKeyForm({ creator, onCreated }: { creator: ApiKey; onCreat
   );
 }
 
-/** The new key, shown this once: the server keeps only its hash. */
 function KeyCreated({ label, secret }: { label: string; secret: string }) {
   return (
     <Detail
@@ -275,7 +262,6 @@ function KeyCreated({ label, secret }: { label: string; secret: string }) {
   );
 }
 
-/** Changes a key's label, tier and reach in place. Its source is fixed for good. */
 export function EditKeyForm({ apiKey, onSaved }: { apiKey: ApiKey; onSaved: () => void }) {
   const { pop } = useNavigation();
   const [errors, setErrors] = useState<Errors>({});
@@ -285,7 +271,7 @@ export function EditKeyForm({ apiKey, onSaved }: { apiKey: ApiKey; onSaved: () =
     const typed = String(values.label ?? '');
     // A label left as it was stays as stored, surrounding spaces and all.
     const label = typed.trim() === apiKey.label.trim() ? apiKey.label : typed.trim();
-    // Each map's text as the form started it, so one left alone is not sent.
+    // Each map as the form started it, so one left alone is not sent.
     const started = Object.fromEntries(
       MAPS.map((map) => [map.field, formatMap(apiKey[map.field] as Record<string, string>)]),
     );
