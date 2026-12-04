@@ -9,8 +9,8 @@ export interface AuthorizeUrlParams {
   forceConsent?: boolean;
 }
 
-// Not Raycast's own URL: it cannot carry `prompt=consent` or a client id registered after the
-// request. The challenge still comes from that one request, so it matches the verifier.
+// Not Raycast's own URL: it carries the placeholder client id, and the real one is registered
+// after the request. The challenge still comes from that one request, so it matches the verifier.
 export function buildAuthorizeUrl(params: AuthorizeUrlParams): string {
   const url = new URL(params.endpoint);
   url.searchParams.set('response_type', 'code');
