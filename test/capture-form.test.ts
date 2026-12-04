@@ -229,6 +229,9 @@ describe('additional properties', () => {
       'trashed_with',
       'capture_latitude',
       'schema_version',
+      'app_url',
+      'web_url',
+      'restored_at',
     ]) {
       expect(parseAdditionalProperties(`${name}: true`)).toEqual({
         error: `Line 1: "${name}" is an item field`,

@@ -335,8 +335,13 @@ describe('what the form reads', () => {
   });
 
   it('refuses the server’s prefixes in any case, and an overlong source', () => {
-    expect(parseSources('connector:x')).toEqual({ error: 'connector:x is reserved to the server' });
-    expect(isReservedSource('OAuth:x')).toBe(true);
+    for (const source of ['OAuth:x', 'RESTORED:device', 'connector-host:x', 'import:core.note/a']) {
+      expect(isReservedSource(source)).toBe(true);
+    }
+    expect(parseSources('restored:x')).toEqual({ error: 'restored:x is reserved to the server' });
+    for (const source of ['connector:x', 'oauthish:mine', 'imports:notes']) {
+      expect(isReservedSource(source)).toBe(false);
+    }
     expect(parseSources('x'.repeat(201))).toEqual({ error: 'A source is at most 200 characters' });
   });
 });

@@ -195,8 +195,9 @@ export function parseSources(text: string): { sources: string[] } | { error: str
 
 export const SOURCE_MAX_LENGTH = 200;
 
+// The server's `RESERVED_SOURCE_PREFIXES`, matched in any case.
 export function isReservedSource(source: string): boolean {
-  return /^(oauth|connector):/i.test(source);
+  return /^(oauth|restored|connector-host|import):/i.test(source);
 }
 
 export function mapIsEditable(map: Map | undefined, levels: readonly string[]): boolean {
