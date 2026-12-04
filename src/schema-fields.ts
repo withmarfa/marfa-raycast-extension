@@ -122,7 +122,7 @@ export function requiredFieldNames(
   );
 }
 
-export type Namespace = 'core' | 'system' | 'app' | 'user' | 'marfa' | 'publisher';
+export type Namespace = 'core' | 'system' | 'app' | 'user' | 'marfa' | 'common' | 'publisher';
 
 export function namespaceOf(typeId: string): Namespace {
   const root = typeId.split('.')[0];
@@ -132,10 +132,15 @@ export function namespaceOf(typeId: string): Namespace {
     case 'app':
     case 'user':
     case 'marfa':
+    case 'common':
       return root;
     default:
       return 'publisher';
   }
+}
+
+export function namespaceLabel(namespace: Namespace): string {
+  return namespace === 'common' ? 'shared' : namespace;
 }
 
 export function isValidTimeZone(value: string): boolean {

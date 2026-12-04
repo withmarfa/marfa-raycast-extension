@@ -4,7 +4,7 @@ import { NAMESPACE_APPEARANCE, typeIcon } from './appearance';
 import { FailureEmptyView } from './components/FailureEmptyView';
 import type { Registry } from './display';
 import type { TypeDefinition } from './marfa';
-import type { FieldDefinition } from './schema-fields';
+import { namespaceLabel, type FieldDefinition } from './schema-fields';
 import { useRegistry } from './use-registry';
 
 function TypeRegistry() {
@@ -18,6 +18,7 @@ function TypeRegistry() {
       ) : (
         types.map((type) => {
           const namespace = registry.namespace(type.id);
+          const label = namespaceLabel(namespace);
           const fieldCount = Object.keys(registry.fields(type.id)).length;
           return (
             <List.Item
@@ -25,11 +26,11 @@ function TypeRegistry() {
               icon={typeIcon(registry, type.id)}
               title={type.id}
               subtitle={type.label}
-              keywords={[type.label ?? '', namespace, ...(type.parent ? [type.parent] : [])]}
+              keywords={[type.label ?? '', namespace, label, ...(type.parent ? [type.parent] : [])]}
               accessories={[
                 ...(type.parent ? [{ text: `from ${type.parent}`, tooltip: 'Inherits from' }] : []),
                 { text: fieldCount === 1 ? '1 field' : `${String(fieldCount)} fields` },
-                { tag: { value: namespace, color: NAMESPACE_APPEARANCE[namespace].color } },
+                { tag: { value: label, color: NAMESPACE_APPEARANCE[namespace].color } },
                 { text: `v${String(type.version)}` },
               ]}
               actions={
