@@ -5,9 +5,12 @@ export interface AuthorizeUrlParams {
   scope: string;
   codeChallenge: string;
   state: string;
+  // Both server consent gates honour `prompt=consent` ahead of a stored grant.
   forceConsent?: boolean;
 }
 
+// Not Raycast's own URL: it cannot carry `prompt=consent` or a client id registered after the
+// request. The challenge still comes from that one request, so it matches the verifier.
 export function buildAuthorizeUrl(params: AuthorizeUrlParams): string {
   const url = new URL(params.endpoint);
   url.searchParams.set('response_type', 'code');

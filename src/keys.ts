@@ -3,6 +3,7 @@ import type { ApiKey } from './marfa';
 
 export type Permission = NonNullable<ApiKey['permissions']>[number];
 
+// Total, so a permission the client's types add fails the type check here.
 const PERMISSION_SAYS: Record<Permission, string> = {
   'keys.mint': 'Mint keys within its own reach, and change and revoke those',
   'keys.manage': 'List and revoke every key, and narrow any of them',

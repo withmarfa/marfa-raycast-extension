@@ -7,10 +7,12 @@ export function countTrashBody() {
   return { ...TRASH, dry_run: true, max_items: BULK_MAX_ITEMS } as const;
 }
 
+// Only the confirmed ids, capped at their count: an item trashed after the confirmation is never taken.
 export function emptyTrashBody(confirmedIds: readonly string[]) {
   return { ...TRASH, max_items: confirmedIds.length, expected_ids: [...confirmedIds] };
 }
 
+// `settle` is for a note only: on a last-writer-wins type it would overwrite the other side's change.
 export function editRequest(input: {
   version: number;
   properties: Record<string, unknown>;

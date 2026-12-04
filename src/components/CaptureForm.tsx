@@ -396,7 +396,6 @@ function zoneOptions(device: string, held: string): string[] {
   return held && !zones.includes(held) ? [held, ...zones] : zones;
 }
 
-// A draft hands a date back as a string.
 function reviveDate(value: Value): Date | null {
   if (value instanceof Date) return value;
   if (typeof value !== 'string' || !value) return null;

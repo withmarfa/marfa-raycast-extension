@@ -1,3 +1,5 @@
+// A trailing slash or a missing scheme would otherwise be a second instance, with its own
+// registration and tokens.
 export function stripTrailingSlash(value: string): string {
   return value.replace(/\/+$/, '');
 }

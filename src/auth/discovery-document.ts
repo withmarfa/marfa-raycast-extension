@@ -22,6 +22,7 @@ function supportedScopes(doc: DiscoveryDocument): string[] | undefined {
   return doc.scopes_supported.filter((scope): scope is string => typeof scope === 'string');
 }
 
+// The document's issuer must be the server the person set, scheme and path included.
 export function discoveryMatchesIssuer(doc: DiscoveryDocument, issuer: string): boolean {
   if (typeof doc.issuer !== 'string') return false;
   try {
@@ -34,6 +35,7 @@ export function discoveryMatchesIssuer(doc: DiscoveryDocument, issuer: string): 
   }
 }
 
+// A foreign origin or an HTTP downgrade is ignored, so a discovery document cannot send sign-in elsewhere.
 export function endpointOnIssuer(value: unknown, issuer: string, fallbackPath: string): string {
   const fallback = `${stripTrailingSlash(issuer)}${fallbackPath}`;
   if (typeof value !== 'string') return fallback;
