@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isValidTimeZone,
   namespaceOf,
   requiredFieldNames,
   resolveSchemaFields,
@@ -107,5 +108,33 @@ describe('namespaceOf', () => {
     expect(namespaceOf('app.cursor.session')).toBe('app');
     expect(namespaceOf('marfa.internal')).toBe('marfa');
     expect(namespaceOf('readwise.highlight')).toBe('publisher');
+  });
+});
+
+describe('isValidTimeZone', () => {
+  it('takes the fixed-offset zones the server takes', () => {
+    for (const zone of ['Etc/GMT+5', 'Etc/GMT-14', 'Etc/GMT', 'Etc/GMT0', 'Etc/UTC']) {
+      expect(isValidTimeZone(zone), zone).toBe(true);
+    }
+  });
+
+  it('takes the older names the server takes, which have no region', () => {
+    for (const zone of ['UTC', 'GMT', 'CET', 'EST5EDT', 'Japan', 'Zulu']) {
+      expect(isValidTimeZone(zone), zone).toBe(true);
+    }
+  });
+
+  it('refuses what is not a zone', () => {
+    for (const zone of [
+      'Mars/Base',
+      'Etc/Unknown',
+      'Etc/GMT+15',
+      'Etc/GMT+05',
+      'Factory',
+      'utc',
+      '',
+    ]) {
+      expect(isValidTimeZone(zone), zone).toBe(false);
+    }
   });
 });
