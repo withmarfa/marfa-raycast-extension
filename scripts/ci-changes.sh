@@ -4,21 +4,12 @@
 #   scripts/ci-changes.sh     # in CI: writes code=true|false to GITHUB_OUTPUT
 #   scripts/ci-changes.sh -   # prints the answer for NUL-separated paths on stdin
 #
-# `build` is a required check, so the workflow's pull request trigger carries
-# no `paths` filter: a filtered-out workflow leaves the check pending, where a
-# job skipped by `if:` satisfies it. The push trigger is not required by
-# anything and filters by path in the workflow itself.
-#
-# Every uncertain case answers true: a path no rule names, an empty diff, a
-# diff that cannot be read, and any event other than a pull request.
-# `scripts/ci-changes.test.sh` pins the rules.
+# Every uncertain case answers true.
 set -euo pipefail
 
-# Whether one changed path can affect the job. A path no rule names can.
 affects() {
   case "$1" in
-    # Root files are named one by one rather than matched with `*.md`, so
-    # Markdown the extension packages or validates would still build.
+    # Named one by one, not `*.md`: Markdown the extension packages or validates must still build.
     AGENTS.md | CLAUDE.md | README.md | LICENSE) return 1 ;;
     .agents/* | .claude/* | .codex/* | .githooks/* | docs/*) return 1 ;;
     .github/ISSUE_TEMPLATE/* | .github/PULL_REQUEST_TEMPLATE.md) return 1 ;;
@@ -26,7 +17,6 @@ affects() {
   esac
 }
 
-# Reads NUL-separated paths and prints true when any can affect the job.
 answer() {
   local path seen=false
   while IFS= read -r -d '' path; do
@@ -36,7 +26,7 @@ answer() {
       return
     fi
   done
-  # An empty diff cannot be told apart from one that was not read.
+  # An empty diff looks the same as one that was not read.
   if [[ "${seen}" == true ]]; then echo false; else echo true; fi
 }
 

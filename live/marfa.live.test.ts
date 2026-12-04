@@ -1,12 +1,3 @@
-/**
- * Runs `src/marfa.ts`, the AI tools and the failure sorting against a real
- * server. Not part of `npm test`: it needs a throwaway server and writes to it.
- *
- *   MARFA_LIVE_URL=... MARFA_LIVE_KEY=... MARFA_LIVE_ADMIN_KEY=... npm run test:live
- *
- * The key is Raycast's own shape (source `raycast`, write on every map,
- * `items.purge`). The admin key holds `keys.mint` and `keys.manage`.
- */
 import { createClient } from '@withmarfa/client';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 

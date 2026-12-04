@@ -241,7 +241,6 @@ describe('a key in a row', () => {
     ).toBe('Content and items.purge');
     expect(keySummary(key({ type_permissions: { '*': 'write' } }))).toBe('Content');
     expect(keySummary(key())).toBe('Nothing');
-    // A narrow read-only key, a denial, and permissions with no map.
     expect(keySummary(key({ type_permissions: { 'core.note': 'read' } }))).toBe('Read only');
     expect(keySummary(key({ type_permissions: { '*': 'read', 'app.x': 'none' } }))).toBe(
       'Read only',

@@ -1,9 +1,6 @@
 #!/usr/bin/env node
-// npm ls only compares the installed tree against package.json's declared
-// range, so a minor bump that stays inside that range (e.g. within
-// `^6.0.0`) passes even when node_modules was never reinstalled. Compare
-// against what package-lock.json actually resolved instead, which is the
-// only place the intended version is recorded exactly.
+// `npm ls` checks only package.json's range, so a bump inside it passes with a stale node_modules.
+// The lockfile is the one place the resolved version is exact.
 const fs = require('fs');
 const path = require('path');
 

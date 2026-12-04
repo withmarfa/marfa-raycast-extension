@@ -1,6 +1,5 @@
 import { defineConfig } from 'vitest/config';
 
-/** The live suite, which needs a throwaway server: see `live/marfa.live.test.ts`. */
 export default defineConfig({
   test: {
     environment: 'node',

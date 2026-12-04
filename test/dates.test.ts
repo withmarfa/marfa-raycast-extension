@@ -3,7 +3,7 @@ import { formatDay, formatRelative, groupByDay } from '../src/dates';
 
 const NOW = '2026-09-05T12:00:00.000Z';
 
-/** What the runtime itself would render, which is what the code should defer to. */
+// Expected values come from the runtime's own formatter, so the code must defer to it, not hardcode.
 const asDate = (iso: string, options: Intl.DateTimeFormatOptions) =>
   new Date(iso).toLocaleDateString(undefined, options);
 
@@ -26,9 +26,8 @@ describe('formatDay', () => {
   });
 
   it('uses a weekday for the rest of the week just gone', () => {
-    // Not a locale assertion, despite the shape. The pinned locale and the one
-    // this code used to hardcode spell every weekday identically, so only the
-    // branches below can catch a literal coming back. This proves the branch.
+    // Not a locale assertion: the pinned locale spells every weekday identically, so only the branches
+    // below can catch a hardcoded literal.
     expect(formatDay('2026-09-02T12:00:00.000Z')).toBe(
       asDate('2026-09-02T12:00:00.000Z', { weekday: 'long' }),
     );
@@ -47,10 +46,8 @@ describe('formatDay', () => {
   });
 
   it('counts calendar days across a daylight-saving change', () => {
-    // Two local midnights are 23 or 25 hours apart across a transition, and
-    // flooring that gave the wrong day: viewing on 10 March, items from the 8th
-    // and the 9th both said "Yesterday" and Browse merged them into one
-    // section. The pinned zone is what makes this reachable at all.
+    // Two local midnights are 23 or 25 hours apart across a transition, so flooring hours gives the
+    // wrong day: items from 8 and 9 March would both say "Yesterday". The pinned zone makes it reachable.
     vi.setSystemTime(new Date('2026-03-09T17:00:00.000Z'));
     expect(formatDay('2026-03-08T17:00:00.000Z')).toBe('Yesterday');
 
@@ -74,9 +71,7 @@ describe('formatDay', () => {
   });
 
   it('never labels a future date with a weekday', () => {
-    // A future date subtracts to a negative, which an unbounded `< 7` admitted:
-    // an item dated next September rendered as "Sunday" and Browse grouped it
-    // under the same heading as items from the Sunday just gone.
+    // A future date subtracts to a negative, which an unbounded `< 7` would admit, naming a weekday.
     expect(formatDay('2026-09-06T12:00:00.000Z')).toBe(
       asDate('2026-09-06T12:00:00.000Z', { month: 'short', day: 'numeric' }),
     );
@@ -96,9 +91,7 @@ describe('formatRelative', () => {
   const at = (iso: string) => formatRelative(iso);
 
   it('reads an absent timestamp as never, not as now', () => {
-    // The argument is nullable because `ApiKey.last_used_at` is, and a key that
-    // has never been used is the case this exists for. Zero would read as "just
-    // now", which is the opposite of true.
+    // Nullable because `ApiKey.last_used_at` is. Zero would read as "just now", the opposite of never used.
     expect(formatRelative(null)).toBe('Never');
   });
 
