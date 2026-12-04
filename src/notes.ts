@@ -30,7 +30,7 @@ function plainText(line: string): string {
     text = inner;
   }
   if (text.startsWith('```') || text.startsWith('~~~')) return '';
-  if (text.startsWith('#')) text = withoutHeadingMarks(text);
+  text = withoutHeadingMarks(text);
   if (text && /^[-*_]+$/.test(text)) return '';
   return withoutInlineMarks(text).trim();
 }
@@ -52,6 +52,7 @@ function withoutContainerMarker(text: string): string | null {
 }
 
 function withoutHeadingMarks(text: string): string {
+  if (!/^#{1,6}([ \t]|$)/.test(text)) return text;
   let inner = text.replace(/^#+/, '');
   // A closing run of marks only counts when a space precedes it, as in CommonMark.
   const closing = /#+$/.exec(inner)?.[0].length ?? 0;
