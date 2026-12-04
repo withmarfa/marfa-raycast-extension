@@ -34,6 +34,7 @@ export const NAMESPACE_APPEARANCE: Record<Namespace, Appearance> = {
   system: { icon: Icon.Cog, color: Color.SecondaryText },
   app: { icon: Icon.AppWindow, color: Color.SecondaryText },
   user: { icon: Icon.Tag, color: Color.Purple },
+  common: { icon: Icon.Layers, color: Color.Green },
   publisher: { icon: Icon.Plug, color: Color.Magenta },
   marfa: { icon: Icon.Box, color: Color.Magenta },
 };

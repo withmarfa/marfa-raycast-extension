@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isValidTimeZone,
+  namespaceLabel,
   namespaceOf,
   requiredFieldNames,
   resolveSchemaFields,
@@ -108,6 +109,18 @@ describe('namespaceOf', () => {
     expect(namespaceOf('app.cursor.session')).toBe('app');
     expect(namespaceOf('marfa.internal')).toBe('marfa');
     expect(namespaceOf('readwise.highlight')).toBe('publisher');
+  });
+
+  it('reads common as the shared types root, never as a publisher', () => {
+    expect(namespaceOf('common.address')).toBe('common');
+    expect(namespaceOf('common')).toBe('common');
+    expect(namespaceOf('commonplace.book')).toBe('publisher');
+  });
+
+  it('labels common as shared and every other namespace by its own name', () => {
+    expect(namespaceLabel('common')).toBe('shared');
+    expect(namespaceLabel('publisher')).toBe('publisher');
+    expect(namespaceLabel('core')).toBe('core');
   });
 });
 

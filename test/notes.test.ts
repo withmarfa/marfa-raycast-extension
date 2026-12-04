@@ -12,6 +12,21 @@ describe('a note is named by its first line as it reads', () => {
     expect(noteTitle('12) Twelfth thing')).toBe('Twelfth thing');
   });
 
+  it('removes a leading run of one to six hashes only before a space, a tab or the end', () => {
+    expect(noteTitle('# Canal walk')).toBe('Canal walk');
+    expect(noteTitle('###### Six marks')).toBe('Six marks');
+    expect(noteTitle('#\tTabbed')).toBe('Tabbed');
+    expect(noteTitle('#\nSecond line')).toBe('Second line');
+    expect(noteTitle('#')).toBe(UNTITLED);
+  });
+
+  it('keeps leading hashes that are not a heading', () => {
+    expect(noteTitle('#urgent call the bank')).toBe('#urgent call the bank');
+    expect(noteTitle('##urgent')).toBe('##urgent');
+    expect(noteTitle('####### seven')).toBe('####### seven');
+    expect(noteTitle('> #urgent call the bank')).toBe('#urgent call the bank');
+  });
+
   it('keeps a closing hash that is part of the words', () => {
     expect(noteTitle('# Learning C#')).toBe('Learning C#');
   });
@@ -49,5 +64,12 @@ describe('a note excerpt', () => {
     expect(noteExcerpt('# Title\n\nFirst **point**\n- second')).toBe('First point second');
     expect(noteExcerpt(`Title\n${'word '.repeat(40)}`, 20)).toBe('word word word word…');
     expect(noteExcerpt('Only a title')).toBe('');
+  });
+
+  it('keeps leading hashes that are not a heading, as the title does', () => {
+    expect(noteExcerpt('Title\n#urgent call\n## Next\n####### seven')).toBe(
+      '#urgent call Next ####### seven',
+    );
+    expect(noteExcerpt('#urgent call the bank\nsecond')).toBe('second');
   });
 });
