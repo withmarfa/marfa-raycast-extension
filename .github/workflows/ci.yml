@@ -24,6 +24,7 @@ concurrency:
 jobs:
   changes:
     name: Classify changes
+    # A run Dependabot starts is held, so no `build` check is reported until a person starts one (AGENTS.md, CI).
     if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

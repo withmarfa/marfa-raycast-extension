@@ -11,7 +11,7 @@ A Raycast extension for capturing to a Marfa server and browsing what every app 
 
 ## Conventions
 
-- Use American English, scoped Conventional Commits, and Prettier with single quotes at 100 characters.
+- Use American English, scoped Conventional Commits, and Prettier with single quotes at 100 characters. Code comments follow [Comments](#comments).
 - Work on a branch and reach `main` through a pull request.
 - Make worktrees in `.claude/worktrees/` (`git worktree add .claude/worktrees/<name> -b <branch> origin/main`). Once the work is merged, remove the worktree and its local branch (`git worktree remove`, then `git branch -D`, because git sees a squash-merged branch as unmerged) and run `git pull --ff-only` on `main`. If git refuses a removal, report it rather than forcing it.
 - Use npm with the committed lockfile. There are no workspace files.

@@ -3,6 +3,7 @@ import { formatDay, formatRelative, groupByDay } from '../src/dates';
 
 const NOW = '2026-09-05T12:00:00.000Z';
 
+// Expected values come from the runtime's own formatter, so the code must defer to it, not hardcode.
 const asDate = (iso: string, options: Intl.DateTimeFormatOptions) =>
   new Date(iso).toLocaleDateString(undefined, options);
 
