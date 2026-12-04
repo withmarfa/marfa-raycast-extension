@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Pins scripts/ci-changes.sh: which pull requests run `build`, that the job
-# reads the answer, and that only a readable pull request diff can skip it.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,7 +26,6 @@ runs() {
   fi
 }
 
-# What needs no CI.
 runs "the agent instructions" false AGENTS.md CLAUDE.md
 runs "the readme and the licence" false README.md LICENSE
 runs "skills and agent settings" false .agents/skills/x/SKILL.md .claude/settings.json .codex/config.toml .githooks/pre-push
@@ -36,7 +33,6 @@ runs "a script inside an agent directory" false .agents/skills/x/helper.py
 runs "documentation" false docs/guide.md
 runs "the issue and pull request templates" false .github/ISSUE_TEMPLATE/bug.yml .github/PULL_REQUEST_TEMPLATE.md
 
-# What must run.
 runs "a source file" true src/marfa.ts
 runs "a test" true test/keys.test.ts
 runs "an asset the extension packages" true assets/icon.png
@@ -53,16 +49,12 @@ runs "a look-alike of an agent directory" true agents/notes.md
 runs "an agent file beside source" true AGENTS.md src/marfa.ts
 runs "an empty change" true
 
-# The gate on the job, read from the workflow.
 workflow="${root}/.github/workflows/ci.yml"
 held="github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'"
-# Only a held run may skip build: a skipped job is not reported under its name,
-# so the answer gates each step instead.
 check "only a held run skips build" "$(grep -cF "if: \${{ !(${held}) && !cancelled() }}" "${workflow}")" 1
 steps="$(awk '/^  build:$/{f=1;next} f&&/^      - /{n++} END{print n+0}' "${workflow}")"
 gated="$(grep -cF "      - if: \${{ needs.changes.result != 'success' || needs.changes.outputs.code != 'false' }}" "${workflow}")"
 check "every step of build reads the answer" "${gated}" "${steps}"
-# A job without the hold would run for Dependabot.
 jobs="$(awk '/^jobs:$/{f=1;next} f&&/^  [a-z_-]+:$/{n++} END{print n+0}' "${workflow}")"
 check "every job is held for Dependabot" "$(grep -cF "if: \${{ !(${held})" "${workflow}")" "${jobs}"
 check "build keeps its job id" "$(grep -cE '^  build:$' "${workflow}")" 1
@@ -70,14 +62,12 @@ check "build is named for its check, except on a held run" "$(grep -cF "name: \$
 check "marking a pull request ready runs the workflow" "$(grep -cF "types: [opened, synchronize, reopened, ready_for_review]" "${workflow}")" 1
 check "the classifier runs in CI" "$(grep -cF "run: bash scripts/ci-changes.sh" "${workflow}")" 1
 check "the classifier's own test runs in CI" "$(grep -cF "run: bash scripts/ci-changes.test.sh" "${workflow}")" 1
-# Only the push trigger may filter: build is required on pull requests.
 pr_block="$(awk '/^  pull_request:/{f=1;print;next} /^  [a-z]/{f=0} f' "${workflow}")"
 check "the pull request trigger filters no paths" "$(printf '%s' "${pr_block}" | grep -cE 'paths')" 0
 for dir in .agents .claude .codex .githooks; do
   check "the push trigger ignores ${dir}" "$(grep -cF "'${dir}/**'" "${workflow}")" 1
 done
 
-# As CI runs it, against a repository with real commits.
 repo="$(mktemp -d)"
 trap 'rm -rf "${repo}"' EXIT
 git_in() { git -C "${repo}" -c user.email=fixture@example.invalid -c user.name=Fixture -c commit.gpgsign=false "$@"; }

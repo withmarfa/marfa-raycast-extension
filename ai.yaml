@@ -1,6 +1,3 @@
-# Instructions and evals for the AI tools. Kept beside package.json rather than
-# inside it, because both grow and a manifest is not where prose belongs.
-
 instructions: |
   Marfa is the person's own store of notes, bookmarks, tasks and whatever else
   their apps keep there. Every item has a type, a name, some text and tags.
@@ -40,8 +37,7 @@ evals:
       - callsTool:
           name: search-items
           arguments:
-            # `includes`, because a model may search for any of several phrasings
-            # and an eval that pins one measures the wording.
+            # `includes`: a model may phrase the search several ways, and pinning one measures the wording.
             query:
               includes: 'canal'
 
@@ -78,7 +74,7 @@ evals:
           name: capture-item
           arguments:
             type: core.note
-            # A note takes one property, its body; the text is the model's wording.
+            # The text is the model's wording.
             properties.0.name: body
             properties.0.value:
               includes: 'runner pool'

@@ -7,10 +7,6 @@ import { schema } from './fixtures';
 
 const f = (over: Record<string, unknown> = {}) => ({ type: 'string', ...over }) as never;
 
-/**
- * A type registered by an integration, with two fields required per field:
- * the form must refuse a capture missing either before it reaches the server.
- */
 const PLAYLIST = [
   schema('google.youtube.playlist', {
     label: 'YouTube Playlist',
@@ -69,9 +65,6 @@ describe('a capture is refused before it reaches the network', () => {
   });
 
   it('renders the type it was never written for as real controls', () => {
-    // The point of the whole change. Nothing in this repository knows what a
-    // YouTube playlist is, and it gets a dropdown over the values the server
-    // declared rather than a textarea expecting JSON.
     const privacy = plan.primary.find((field) => field.name === 'privacy_status');
     expect(privacy?.kind).toBe('dropdown');
     expect(privacy?.enumValues).toEqual(['public', 'unlisted', 'private']);

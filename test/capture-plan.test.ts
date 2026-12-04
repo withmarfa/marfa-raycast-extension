@@ -15,9 +15,7 @@ const kindOf = (type: string, over: Record<string, unknown> = {}) =>
 
 describe('classifyField', () => {
   it('maps every kind the platform declares', () => {
-    // A total record in the source, so a kind the platform adds fails the
-    // build. These assert the mapping is the intended one rather than merely
-    // exhaustive.
+    // The source record is total, so a new platform kind fails the build; this asserts the mapping.
     expect(kindOf('string')).toBe('text');
     expect(kindOf('number')).toBe('number');
     expect(kindOf('integer')).toBe('integer');
@@ -30,8 +28,7 @@ describe('classifyField', () => {
   });
 
   it('falls back to JSON for a kind this build has never heard of', () => {
-    // The wire is JSON and a server can send anything. A text box would accept
-    // a value the server then refuses without saying why.
+    // The wire is JSON; a text box would accept a value the server then refuses.
     expect(kindOf('geography')).toBe('json');
   });
 
@@ -46,8 +43,7 @@ describe('classifyField', () => {
 
   it('reads an enum as a dropdown, and an empty one as a string', () => {
     expect(kindOf('enum', { enum_values: ['low', 'high'] })).toBe('dropdown');
-    // The platform's own validator falls back to a bounded string here, so a
-    // dropdown with nothing in it would be a control that cannot be satisfied.
+    // The platform's validator falls back to a bounded string, so an empty dropdown cannot be satisfied.
     expect(kindOf('enum')).toBe('text');
     expect(kindOf('enum', { enum_values: [] })).toBe('text');
   });
@@ -110,8 +106,6 @@ describe('planCaptureForm', () => {
   });
 
   it('shows a workable number of fields rather than all seventeen', () => {
-    // A form is not a form at that length, and the fields past the first few
-    // are ones a launcher capture almost never sets.
     const result = plan();
     expect(result.primary.length).toBeLessThan(10);
     expect(result.secondary.length).toBeGreaterThan(0);
@@ -119,8 +113,7 @@ describe('planCaptureForm', () => {
   });
 
   it('never puts a required field behind the toggle', () => {
-    // A hidden required field is a form that refuses to submit and does not say
-    // where the problem is.
+    // A hidden required field blocks submission with no visible cause.
     const many = [
       schema('acme.wide', {
         fields: Object.fromEntries([
@@ -150,8 +143,6 @@ describe('planCaptureForm', () => {
   });
 
   it('names a field it cannot offer rather than dropping it', () => {
-    // A control that silently did nothing would be worse than none, and a field
-    // silently absent is worse than both.
     const registry = [
       schema('acme.odd', { fields: { title: f({}), source: f({}), version: f({}) } }),
     ];
@@ -167,7 +158,6 @@ describe('planCaptureForm', () => {
   });
 
   it('plans a type it was never written for', () => {
-    // The whole point. Nothing here knows what a YouTube playlist is.
     const playlist = [
       schema('google.youtube.playlist', {
         display_hints: { title_field: 'title', body_field: 'description' },
@@ -200,9 +190,8 @@ describe('what the form reserves for itself', () => {
   const reservedByForm = (name: string) => name.startsWith(FORM_FIELD_PREFIX);
 
   it("refuses a schema field that would collide with the form's own controls", () => {
-    // The platform accepts a field literally named `__extra`, so the prefix is
-    // only safe because the planner refuses one. Rendering it would put two
-    // controls on one id and split a single value between them.
+    // The platform accepts a field named `__extra`, so the prefix is safe only because the planner
+    // refuses one: two controls on one id would split a value.
     const registry = [
       schema('acme.thing', { fields: { title: f({}), __extra: f({}), __raw: f({}) } }),
     ];
@@ -215,7 +204,7 @@ describe('what the form reserves for itself', () => {
   });
 
   it('renders a field called tags beside the form’s own tag box', () => {
-    // Types may declare one, and two controls on one id would split its value.
+    // Two controls on one id would split its value.
     const registry = [
       schema('readwise.highlight', {
         fields: { text: f({}), tags: f({ type: 'array', items_type: 'string' }) },
@@ -232,11 +221,9 @@ describe('what the form reserves for itself', () => {
 
 describe('fields the form fills in on its own', () => {
   it('keeps them visible however far down the schema declares them', () => {
-    // `core.event` declares seventeen fields and `timezone` is the fifteenth,
-    // so an ordering rule alone put it behind the toggle. A hidden control that
-    // defaults to the device zone writes a zone nobody chose, and an untouched
-    // one writes none at all, which that field's own description says means the
-    // schedule advances in UTC.
+    // `core.event` declares seventeen fields and `timezone` is the fifteenth, so an ordering rule alone
+    // hid it behind the toggle. A hidden control writes a zone nobody chose, or none, which that
+    // field's description says advances the schedule in UTC.
     const order = [
       'title',
       'description',

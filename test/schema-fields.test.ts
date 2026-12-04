@@ -20,8 +20,7 @@ describe('requiredFieldNames', () => {
   });
 
   it('inherits a required field from a parent', () => {
-    // A third party registering a subtype with two new fields is the ordinary
-    // case, and reading its own declaration alone would miss what it inherits.
+    // A subtype with new fields is the ordinary case; its own declaration alone would miss what it inherits.
     const registry = [
       schema('acme.deal', { fields: { deal_name: field({ required: true }) } }),
       schema('acme.deal.enterprise', {
@@ -58,17 +57,14 @@ describe('resolveSchemaFields', () => {
   });
 
   it('resolves what exists when an ancestor is absent from the registry', () => {
-    // A server can return a subtype whose parent is filtered out of the list,
-    // and a form with no controls is worse than one with the fields it knows.
+    // A subtype whose parent is filtered out of the list still gets the fields it knows.
     const registry = [schema('a.child', { parent: 'a.missing', fields: { own: field() } })];
     expect(Object.keys(resolveSchemaFields(registry, 'a.child'))).toEqual(['own']);
   });
 
   it('terminates on a parent chain that loops', () => {
-    // Asserting the resolved keys rather than the absence of a throw: removing
-    // the depth guard makes the walk loop forever rather than raise, and a
-    // synchronous loop is not something a test timeout can interrupt. This says
-    // what the answer should be when it does return, not that it will.
+    // Asserts the resolved keys, not the absence of a throw: without the depth guard the walk loops
+    // forever, and a synchronous loop is not something a test timeout can interrupt.
     const registry = [
       schema('a.one', { parent: 'a.two', fields: { one: field() } }),
       schema('a.two', { parent: 'a.one', fields: { two: field() } }),
@@ -84,8 +80,6 @@ describe('toTitleCase', () => {
   });
 
   it('shouts an initialism rather than lowercasing it', () => {
-    // Every one of these was rendered as a word in the sidebar, which reads as
-    // a typo on a screen whose whole job is showing a record accurately.
     expect(toTitleCase('source_id')).toBe('Source ID');
     expect(toTitleCase('playlist_id')).toBe('Playlist ID');
     expect(toTitleCase('html_link')).toBe('HTML link');
@@ -95,8 +89,6 @@ describe('toTitleCase', () => {
   });
 
   it('leaves a word it does not know exactly as it was', () => {
-    // The set is small on purpose, so a miss degrades to plain capitalization
-    // rather than to something wrong.
     expect(toTitleCase('etag')).toBe('Etag');
     expect(toTitleCase('privacy_status')).toBe('Privacy status');
   });

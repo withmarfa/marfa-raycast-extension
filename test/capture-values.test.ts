@@ -41,8 +41,7 @@ const build = (values: Record<string, unknown>, typeId = 'acme.everything', plan
 
 describe('what gets sent', () => {
   it('omits a blank rather than sending an empty string', () => {
-    // The server treats an optional field as nullish, so an empty string is a
-    // value where none was meant.
+    // The server treats an optional field as nullish, so an empty string would be a value.
     const result = build({ body: '   ', link: '', count: '' });
     expect(result).toEqual({ properties: { name: 'required' } });
   });
@@ -72,8 +71,7 @@ describe('what gets sent', () => {
   });
 
   it('writes an optional boolean only when it is true', () => {
-    // False is the absence of the flag for every optional boolean in the
-    // shipped schemas, and writing it states something nobody said.
+    // False is the absence of the flag for shipped optional booleans; writing it states something nobody said.
     expect(build({ flag: false })).toEqual({ properties: { name: 'required' } });
     expect(build({ flag: true })).toEqual({ properties: { name: 'required', flag: true } });
   });
@@ -100,8 +98,7 @@ describe('what gets sent', () => {
   });
 
   it('splits a list on newlines, never on commas', () => {
-    // RFC 5545 recurrence rules contain commas, so splitting on them would
-    // corrupt every event that has one.
+    // RFC 5545 recurrence rules contain commas, so splitting on them would corrupt every such event.
     expect(build({ lines: 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE\nEXDATE:20260101' })).toEqual({
       properties: {
         name: 'required',
@@ -132,8 +129,6 @@ describe('what gets sent', () => {
 
 describe('what gets refused', () => {
   it('names every problem at once rather than the first', () => {
-    // A form marking one field at a time makes a person submit repeatedly to
-    // discover what else is wrong.
     const result = build({ count: 'twelve', whole: '1.5', raw: 'not json' });
     expect(result).toEqual({
       errors: {
@@ -145,7 +140,6 @@ describe('what gets refused', () => {
   });
 
   it('refuses a missing required field, keyed by its own name', () => {
-    // Keyed by name, so an error about any field a schema declares has a place to show.
     const result = buildCaptureProperties(sink, 'acme.everything', {});
     expect(result).toEqual({ errors: { name: expect.stringContaining('required') } });
   });
@@ -184,8 +178,7 @@ const buildEvent = (values: Record<string, unknown>) =>
 
 describe('the rules a schema states in prose and cannot express', () => {
   it('drops an end zone that is the same as the start zone', () => {
-    // The field's own description says absent means the zone it started in, so
-    // storing it twice states what the type defines as the default.
+    // The field's description says absent means the zone it started in; storing it twice restates that.
     expect(buildEvent({ timezone: 'Europe/London', end_timezone: 'Europe/London' })).toEqual({
       properties: { title: 'Standup', timezone: 'Europe/London' },
     });
@@ -221,19 +214,15 @@ describe('the rules a schema states in prose and cannot express', () => {
   });
 
   it('fills in the zone from the device, for the one type that needs it', () => {
-    // The form and the tool both read this, so an event captured by asking
-    // carries the device's zone as one captured in the form does.
+    // The form and the tool both read this, so both carry the device's zone.
     expect(captureDefaults('core.event', 'Europe/London')).toEqual({ timezone: 'Europe/London' });
     expect(captureDefaults('core.note', 'Europe/London')).toEqual({});
     expect(captureDefaults('acme.never-seen', 'Europe/London')).toEqual({});
   });
 
   it('knows about exactly one type', () => {
-    // Not to freeze it, but so growing it is a deliberate act with a name on
-    // the diff. These are decorations over a form that works without them, not
-    // the gate the list they replace was. Every per-type table feeds this,
-    // including the device defaults: a fourth table added beside the others and
-    // left out of this list would be a per-type rule nothing here can see.
+    // Growing this list is a deliberate act with a name on the diff: every per-type table, including
+    // the device defaults, must be listed, or a rule nothing here can see slips in.
     expect(TYPES_WITH_RULES).toEqual(['core.event']);
   });
 });
@@ -268,9 +257,8 @@ describe('a type this server has no schema for', () => {
 
 describe('a list entry that does not parse', () => {
   it('is refused rather than sent as whatever it was', () => {
-    // A number list quietly shipped the raw string, and a boolean list mapped
-    // anything-but-true to false, which sends a value the person never stated
-    // for a line they probably mistyped.
+    // A number list shipped the raw string, and a boolean list mapped anything but true to false,
+    // sending a value the person never stated.
     expect(build({ counts: '1\nabc' })).toEqual({
       errors: { counts: expect.stringContaining('not a number') },
     });
@@ -301,8 +289,7 @@ describe('a list entry that does not parse', () => {
 });
 
 describe('values that arrive as text', () => {
-  // An AI tool supplies strings where a form supplies whatever its control
-  // emits. One validator answers for both, so this is where the two meet.
+  // An AI tool supplies strings where a form supplies what its control emits; one validator serves both.
   const pairs = (o: Record<string, string>) =>
     Object.entries(o).map(([name, value]) => ({ name, value }));
 
@@ -328,9 +315,8 @@ describe('values that arrive as text', () => {
   });
 
   it('reads a date-only value as that calendar day, not as UTC midnight', () => {
-    // `new Date('2026-03-15')` is midnight UTC, which is the 14th in the zone
-    // this suite pins, and taking the local day of it then sent the wrong one.
-    // The form never hit this because a picker hands over a Date already.
+    // `new Date('2026-03-15')` is midnight UTC, which is the 14th in the zone this suite pins; taking
+    // its local day sent the wrong one.
     const values = valuesFromText(sink, pairs({ name: 'x', day: '2026-03-15' }));
     expect(buildCaptureProperties(sink, 'acme.everything', values)).toEqual({
       properties: { name: 'x', day: '2026-03-15' },
@@ -338,9 +324,7 @@ describe('values that arrive as text', () => {
   });
 
   it('refuses an enum value the schema does not list', () => {
-    // A dropdown constrains a person. Nothing constrains a caller sending text,
-    // so this is the only place the values are checked before the server sees
-    // them and answers with less context.
+    // Nothing constrains a caller sending text, so this is the only check before the server sees it.
     const values = valuesFromText(sink, pairs({ name: 'x', pick: 'c' }));
     expect(buildCaptureProperties(sink, 'acme.everything', values)).toEqual({
       errors: { pick: expect.stringContaining('a, b') },
@@ -348,8 +332,7 @@ describe('values that arrive as text', () => {
   });
 
   it('refuses a field the type does not declare rather than dropping it', () => {
-    // A model inventing a field should hear about it. Silently discarding it
-    // means the capture looks like it worked and the value is simply gone.
+    // A model inventing a field should hear about it; discarding it makes the capture look like it worked.
     expect(() => valuesFromText(sink, pairs({ name: 'x', invented: 'y' }))).toThrow(/invented/);
   });
 
