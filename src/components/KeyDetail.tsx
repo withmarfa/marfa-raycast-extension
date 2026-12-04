@@ -16,7 +16,6 @@ function mapMarkdown(title: string, map: Record<string, string> | undefined): st
   ].join('\n');
 }
 
-/** One key: every map it holds, its permissions and what it writes as. */
 export function KeyDetail({
   apiKey,
   own,
@@ -26,7 +25,6 @@ export function KeyDetail({
   apiKey: ApiKey;
   own: boolean;
   onChanged: () => void;
-  /** Answers whether the key was revoked, so the detail can leave a key that is gone. */
   onRevoke?: () => Promise<boolean>;
 }) {
   const { pop } = useNavigation();
@@ -110,8 +108,7 @@ export function KeyDetail({
               <EditKeyForm
                 apiKey={apiKey}
                 onSaved={() => {
-                  // The form pops itself after this; this pop takes the stale detail
-                  // with it, so the edit lands on the list, which reads the key again.
+                  // The form pops itself after this; this pop drops the stale detail too.
                   onChanged();
                   pop();
                 }}

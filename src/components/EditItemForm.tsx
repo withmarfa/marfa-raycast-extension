@@ -29,16 +29,6 @@ import { FieldControl } from './CaptureForm';
 
 type Value = Form.Value | undefined;
 
-/**
- * Edits any type through the form its schema describes, against the version
- * the form loaded. The whole properties go with `replace`, the one way to
- * clear a field; the server still merges a stale edit field by field, so a
- * change made elsewhere to a field this form did not touch survives, and a
- * change made elsewhere to one it did is refused and shown beside this edit.
- *
- * A file's reference and anything the type does not declare are carried
- * through untouched.
- */
 export function EditItemForm({
   id,
   registry,
@@ -238,7 +228,6 @@ function show(value: unknown): string {
   return typeof value === 'string' ? value : `\`${JSON.stringify(value)}\``;
 }
 
-/** An edit the server could not merge: each field the edit changed, as it is now beside as edited. */
 function EditCollision({
   fields,
   mine,

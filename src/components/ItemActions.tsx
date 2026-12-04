@@ -38,11 +38,6 @@ export function webUrl(item: Item): string | undefined {
   return typeof url === 'string' && /^https?:\/\//.test(url) ? url : undefined;
 }
 
-/**
- * What can be done to one item, the same from a list row and from its detail.
- * `onChanged` reads the item's surroundings again; `onGone` leaves a view the
- * item no longer belongs to, such as its detail after a purge.
- */
 export function ItemActions({
   entry,
   registry,
@@ -54,7 +49,6 @@ export function ItemActions({
   registry: Registry;
   onChanged: () => void;
   onGone?: () => void;
-  /** Actions that come first, such as opening the detail from a row. */
   lead?: ReactNode;
 }) {
   const { item, metadata } = entry;
@@ -64,7 +58,6 @@ export function ItemActions({
   const trashed = item.state === 'trashed';
   const archived = item.state === 'archived';
   const isNote = registry.isNote(item.type);
-  // An edit form needs the type's schema; a type the server does not describe has none to build from.
   const editable = !trashed && (isNote || registry.type(item.type) !== undefined);
 
   async function trash() {
@@ -119,8 +112,7 @@ export function ItemActions({
     });
     if (!confirmed) return;
     try {
-      // Read again first: an item restored, changed and trashed again since is
-      // not what was confirmed.
+      // Read again: an item restored, changed and trashed again is not what was confirmed.
       const now = await trashedNow(item.id);
       if (!now) {
         onChanged();
@@ -290,11 +282,6 @@ export function ItemActions({
   );
 }
 
-/**
- * A new item linked to this one: a reply is a note in the item's thread,
- * placed after its last reply, and an annotation a highlight that references
- * the item.
- */
 function LinkedCapture({
   registry,
   kind,

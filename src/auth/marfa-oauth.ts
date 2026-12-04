@@ -1,9 +1,3 @@
-/**
- * PKCE sign-in. Commands go through `withAccessToken`, which calls
- * `authorize` before they run. Endpoints and scopes come from discovery.
- * One `authorizationRequest` per sign-in: a second one mints a new verifier
- * and the exchange no longer matches the challenge in the browser.
- */
 import { getPreferenceValues, LocalStorage, OAuth, showToast, Toast } from '@raycast/api';
 import { buildAuthorizeUrl } from './authorize-url';
 import { RAYCAST_CLIENT_NAME, REGISTRATION_EPOCH, clientIsCurrent } from './client-record';
@@ -75,7 +69,6 @@ function getIssuer(): string {
   return normalizeServerUrl(trimmed);
 }
 
-/** A token minted for one server must not be sent to another. */
 async function discardTokensForDifferentIssuer(issuer: string): Promise<void> {
   const storedIssuer = await LocalStorage.getItem<string>(ISSUER_STORAGE_KEY);
   if (issuerMatches(storedIssuer ?? undefined, issuer)) return;
@@ -134,6 +127,9 @@ async function runFullAuthFlow(
     throw new Error('This server offers none of the scopes Marfa for Raycast uses.');
   }
   const scope = config.scopes.join(' ');
+  // One authorizationRequest per sign-in: a second mints a new verifier that no longer matches
+  // the challenge in the browser. It supplies the redirect URI that registration needs, and
+  // requires a client id first, hence the placeholder.
   const request = await pkceClient.authorizationRequest({
     endpoint: config.authorizationEndpoint,
     clientId: 'pending-dcr',
@@ -261,14 +257,12 @@ async function reconsentIfServerOffersMore(
   return runFullAuthFlow(issuer);
 }
 
-/** Arm consent for the next launch, and drop the tokens that would skip it. */
 export async function requestConsentOnNextLaunch(): Promise<void> {
   const issuer = getIssuer();
   await armConsentOnNextLaunch(issuer);
   await pkceClient.removeTokens();
 }
 
-/** A valid access token, signing in on first use and refreshing when it expires. */
 export async function authorize(): Promise<string> {
   const issuer = getIssuer();
   await discardTokensForDifferentIssuer(issuer);

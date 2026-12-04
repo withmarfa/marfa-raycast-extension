@@ -62,7 +62,7 @@ export function ItemDetail({
   const current = fresh.data?.kind === 'present' ? fresh.data.entry : entry;
   const { item, metadata } = current;
   const trashed = item.state === 'trashed';
-  // Keyed by what the picture is, so the row and the fresh read do not each fetch it.
+  // Keyed by the picture's source, so the row and the fresh read do not each fetch it.
   const source = imageSource(item, registry);
   const image = useImageUrl(source, true);
   const edges = usePromise((id: string) => listEdges(id), [item.id], {
@@ -247,10 +247,6 @@ function SidebarRow({ entry }: { entry: SidebarEntry }) {
   }
 }
 
-/**
- * Every item this one links to and every item linking to it, by edge type,
- * with the items read in one batch rather than one call a row.
- */
 function RelatedItems({
   id,
   title,
@@ -336,7 +332,6 @@ function RelatedItems({
   );
 }
 
-/** The versions the server keeps of an item before its current one, newest first. */
 function VersionList({ item, registry }: { item: Item; registry: Registry }) {
   const versions = usePromise((id: string) => listVersions(id), [item.id], {
     onError: (error) => void showFailure(error, 'Reading the versions'),

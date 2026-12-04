@@ -1,19 +1,8 @@
 import { MarfaRequestError } from './failure';
 import type { ApiKey } from './marfa';
 
-/**
- * Keys as Manage Keys reads and writes them. Pure, so every preset's body,
- * every summary and every refusal is tested without a server.
- *
- * A key's reach is five maps and a set of permissions. A create naming none of
- * the maps, the permissions or claimed sources copies the creator's whole
- * set; naming any of them takes only what it names. The server refuses a key
- * reaching past its creator, so nothing here second-guesses it.
- */
-
 export type Permission = NonNullable<ApiKey['permissions']>[number];
 
-/** Every permission the server knows, so a new one in the client's types fails the type check here. */
 const PERMISSION_SAYS: Record<Permission, string> = {
   'keys.mint': 'Mint keys within its own reach, and change and revoke those',
   'keys.manage': 'List and revoke every key, and narrow any of them',
@@ -36,40 +25,21 @@ export const PERMISSIONS: readonly { name: Permission; says: string }[] = (
   Object.entries(PERMISSION_SAYS) as [Permission, string][]
 ).map(([name, says]) => ({ name, says }));
 
-/**
- * Permissions a form may put on a key.
- *
- * `connectors.host` is not one. The server gives it only when a connector host
- * redeems its link, and refuses every mint or update that names it.
- */
+// `connectors.host` is refused on every mint and update, whoever asks
+// (`keys-and-oauth` contract, "names `connectors.host` in `permissions`").
 export const GRANTABLE_PERMISSIONS: readonly { name: Permission; says: string }[] =
   PERMISSIONS.filter((permission) => permission.name !== 'connectors.host');
 
-/**
- * What a create may name for `permissions`.
- *
- * The form never offers `connectors.host`. The server refuses every mint that
- * names it.
- */
 export function permissionsForWrite(submitted: readonly Permission[] | undefined): Permission[] {
   return (submitted ?? []).filter((name) => name !== 'connectors.host');
 }
 
-/**
- * Whether an edit must leave `permissions` off the patch.
- *
- * A connector host's key holds `connectors.host`. Naming that permission on an
- * update is refused, and sending the list without it would take the host's
- * permission away. The form shows the list and sends nothing.
- */
+// Such a key's permissions are never sent: naming `connectors.host` is refused, and a list
+// without it would take the host's permission away.
 export function hostPermissionsAreFixed(held: readonly Permission[] | undefined): boolean {
   return held?.includes('connectors.host') === true;
 }
 
-/**
- * The permissions an edit may send. `undefined` means send none: the key's
- * set stays as the server stored it.
- */
 export function permissionsForEdit(
   submitted: readonly Permission[] | undefined,
   held: readonly Permission[] | undefined,
@@ -123,7 +93,6 @@ export const MAPS: readonly {
   },
 ];
 
-/** The maps that reach items: their types, their tags and their edges. */
 const CONTENT_MAPS: readonly MapField[] = [
   'type_permissions',
   'metadata_permissions',
@@ -132,7 +101,6 @@ const CONTENT_MAPS: readonly MapField[] = [
 
 type Map = Record<string, string>;
 
-/** Whether the key in the preferences may manage keys: it holds `keys.mint` or `keys.manage`. */
 export function canManageKeys(key: ApiKey): boolean {
   const held = key.permissions ?? [];
   return held.includes('keys.mint') || held.includes('keys.manage');
@@ -158,7 +126,6 @@ export const PRESETS: readonly { id: PresetId; title: string; says: string }[] =
   },
 ];
 
-/** A map with every write narrowed to read; a type denied stays denied. */
 export function narrowToRead(map: Map): Map {
   return Object.fromEntries(
     Object.entries(map).map(([key, level]) => [key, level === 'write' ? 'read' : level]),
@@ -170,10 +137,8 @@ export type KeyReach = Partial<Record<MapField, Map>> & {
   sources?: string[];
 };
 
-/**
- * The reach a preset asks for, from the key minting it: its content maps,
- * narrowed to read for the read-only preset.
- */
+// An empty reach makes the server copy the creator's whole set; naming any family takes only
+// what it names (`keys-and-oauth/mint-names-families`), hence the explicit empty lists.
 export function presetReach(id: PresetId, creator: ApiKey): KeyReach {
   if (id === 'everything') return {};
   const reach: KeyReach = { permissions: [], sources: [] };
@@ -184,14 +149,12 @@ export function presetReach(id: PresetId, creator: ApiKey): KeyReach {
   return reach;
 }
 
-/** A map as the lines the form edits, one `pattern=level` a line, as the CLI writes them. */
 export function formatMap(map: Map | undefined): string {
   return Object.entries(map ?? {})
     .map(([key, level]) => `${key}=${level}`)
     .join('\n');
 }
 
-/** Lines back into a map, or which line is wrong and why. */
 export function parseMap(
   text: string,
   levels: readonly string[],
@@ -213,7 +176,6 @@ export function parseMap(
   return { map };
 }
 
-/** Sources as typed: comma-separated, each once. */
 export function parseSources(text: string): { sources: string[] } | { error: string } {
   const sources = [
     ...new Set(
@@ -230,19 +192,12 @@ export function parseSources(text: string): { sources: string[] } | { error: str
   return { sources };
 }
 
-/** The server's bound on a source's length. */
 export const SOURCE_MAX_LENGTH = 200;
 
-/** The prefixes the server keeps for its own sources, whatever their case. */
 export function isReservedSource(source: string): boolean {
   return /^(oauth|connector):/i.test(source);
 }
 
-/**
- * Whether the form can show a map as lines and read back exactly the map
- * stored. One that cannot, such as a pattern with surrounding spaces, is shown
- * read-only and never sent, so an edit cannot rewrite it unasked.
- */
 export function mapIsEditable(map: Map | undefined, levels: readonly string[]): boolean {
   const read = parseMap(formatMap(map), levels);
   return (
@@ -252,11 +207,6 @@ export function mapIsEditable(map: Map | undefined, levels: readonly string[]): 
   );
 }
 
-/**
- * The reach a create or edit form holds, or what is wrong with it. A map
- * whose text is as the form started it is left out, so an edit sends only
- * what the person changed; so is a map the form showed read-only.
- */
 export function reachFromForm(
   values: Record<string, unknown>,
   started: Partial<Record<MapField, string>> = {},
@@ -290,11 +240,8 @@ function sameMap(a: Map | undefined, b: Map | undefined): boolean {
   );
 }
 
-/**
- * Only what an edit changed. Sending a field unchanged is not harmless: a key
- * editing another may not hold a permission that key already has, and the
- * server refuses a write naming a reach the writer lacks.
- */
+// A field sent unchanged is not harmless: the server refuses a write naming a reach the writer
+// lacks, and a key editing another may not hold what that key already has.
 export function changedKeyFields(
   original: ApiKey,
   next: KeyReach & { label: string; default_tier: 'library' | 'feed' },
@@ -314,7 +261,6 @@ export function changedKeyFields(
   return changes;
 }
 
-/** What a key reaches, in the fewest words a list row can spare. */
 export function keySummary(key: ApiKey): string {
   const permissions = key.permissions ?? [];
   const content = CONTENT_MAPS.map((field) => (key[field] as Map | undefined) ?? {});
@@ -335,7 +281,7 @@ export function keySummary(key: ApiKey): string {
   return reach ? `${reach} and ${held}` : held;
 }
 
-/** Which map a reach refusal is about, from its scope: `*:write` names a type, `edge.x:write` an edge. */
+// `*:write` names a type, `edge.x:write` an edge.
 function mapOfScope(scope: string): MapField | undefined {
   if (!scope.includes(':')) return undefined;
   if (scope.startsWith('edge')) return 'edge_permissions';
@@ -347,12 +293,6 @@ function mapOfScope(scope: string): MapField | undefined {
 
 export type KeyRefusalField = 'source' | 'sources' | 'permissions' | MapField;
 
-/**
- * A refused key write in the server's own words, and the form field it is
- * about where there is one: a source taken or claimed elsewhere, a claim or a
- * permission or a reach the writing key cannot grant, or a value the server's
- * validation refused.
- */
 export function keyRefusal(
   error: unknown,
   submittedSource?: string,

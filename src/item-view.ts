@@ -3,12 +3,6 @@ import type { Registry } from './display';
 import type { Edge, Item } from './marfa';
 import { RESERVED_ITEM_FIELDS } from './schema-fields';
 
-/**
- * How one item reads in the detail view. Pure, so what the view shows is
- * tested without Raycast.
- */
-
-/** Fields a body is read from after the type's own, in the order the view shows them. */
 const CONVENTIONAL_BODY_FIELDS = ['body', 'description', 'text', 'notes'];
 
 export function bodyFieldsToRender(bodyField: string | undefined): string[] {
@@ -20,14 +14,11 @@ function readable(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
-/** The detail's markdown: the image, the name, every body field that holds text, and the link. */
 export function buildItemMarkdown(options: {
   item: Item;
   title: string;
   bodyField?: string;
-  /** The field the title came from, which the page does not repeat below it. */
   titleField?: string;
-  /** Hidden from the page because the title already says it, as a note's first line does. */
   titleIsBody?: boolean;
   imageUrl?: string | null;
 }): string {
@@ -45,7 +36,6 @@ export function buildItemMarkdown(options: {
   return lines.join('\n').trimEnd() || `_${title}_`;
 }
 
-/** Properties the page itself shows, so the sidebar leaves them out. */
 const RENDERED_KEYS = new Set(['title', 'name', 'url', ...CONVENTIONAL_BODY_FIELDS]);
 
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T/;
@@ -86,11 +76,6 @@ export function classifyProperty(key: string, value: unknown): SidebarEntry | nu
   return null;
 }
 
-/**
- * The properties the sidebar lists: everything the page does not already
- * show, in the item's own order. An image's data and a blob's reference are
- * left to the page and the copy actions.
- */
 export function sidebarEntries(
   item: Item,
   alsoRendered: Iterable<string | undefined> = [],
@@ -106,7 +91,6 @@ export function sidebarEntries(
   return entries;
 }
 
-/** What a nested value is, in the width of a sidebar row; the value itself is a copy away. */
 export function summarizeComplex(value: unknown): string {
   if (Array.isArray(value))
     return value.length === 1 ? '1 entry' : `${String(value.length)} entries`;
@@ -124,11 +108,6 @@ export type ImageSource =
 
 const COVER_URL_KEYS = ['cover_url', 'image_url', 'thumbnail_url', 'poster_url', 'artwork_url'];
 
-/**
- * The picture an item carries, best first: its own stored image, its
- * thumbnail, then a cover it links to. A stored file is an image by its media
- * type, whatever its type is called.
- */
 export function imageSource(item: Item, registry: Registry): ImageSource | null {
   const p = item.properties;
   if (typeof p.blob_ref === 'string' && typeof p.mime_type === 'string') {
@@ -161,12 +140,10 @@ export function imageSource(item: Item, registry: Registry): ImageSource | null 
 
 export interface Relation {
   edge: Edge;
-  /** The item at the other end: the target of an outbound edge, the source of an inbound one. */
   otherId: string;
   direction: 'outbound' | 'inbound';
 }
 
-/** An item's edges both ways, grouped by direction and then by edge type, in the order met. */
 export function groupRelations(edges: {
   outbound: Edge[];
   inbound: Edge[];
@@ -186,17 +163,12 @@ export function groupRelations(edges: {
   return [...groups.entries()].map(([title, relations]) => ({ title, relations }));
 }
 
-/** Every item at the other end of the relations, each once. */
 export function relatedIds(groups: { relations: Relation[] }[]): string[] {
   return [...new Set(groups.flatMap((group) => group.relations.map((r) => r.otherId)))];
 }
 
-/**
- * Where a reply goes: into the thread the item is in, or a new one rooted at
- * the item, after the thread's last reply. A reply to a reply joins the same
- * thread, as Marfa Mini threads it; `in-thread` is many to one, so a thread's
- * root is the one item every reply points at, and `position` orders them.
- */
+// `in-thread` is many to one: a thread's root is the item every reply points at, and `position`
+// orders them, so a reply to a reply joins the same thread.
 export function threadPlacement(
   itemId: string,
   outbound: readonly Edge[],

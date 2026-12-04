@@ -3,13 +3,9 @@ import { showFailureToast } from '@raycast/utils';
 import { requestConsentOnNextLaunch } from '../auth/marfa-oauth';
 import { pastedApiKey } from '../auth/session-credential';
 
-/** The title the action and any toast that offers it both use. */
 export const REVIEW_WHAT_MARFA_SHARES = 'Review What Marfa Shares';
 
-/**
- * Sign out and ask again on the next launch. The redirect has to land in
- * that launch: this command is about to close.
- */
+// The redirect has to land in the next launch: this command is about to close.
 export async function reviewWhatMarfaShares(): Promise<void> {
   if (pastedApiKey()) {
     await showToast({

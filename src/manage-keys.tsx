@@ -24,11 +24,6 @@ import { type ApiKey, currentKey, listKeys, revokeKey } from './marfa';
 const MINT_COMMAND =
   "marfa keys create --label raycast --source raycast-keys --type-permission '*=write' --metadata-permission '*=write' --edge-permission '*=write' --permission keys.mint --permission keys.manage";
 
-/**
- * Every key on the server, and minting, changing and revoking them. The
- * credential decides whether any of it is possible: without `keys.mint` or
- * `keys.manage`, the command says so and stops.
- */
 function ManageKeys() {
   const self = usePromise(currentKey, [], { onError: () => undefined });
   const allowed = self.data ? canManageKeys(self.data) : false;

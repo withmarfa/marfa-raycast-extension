@@ -1,9 +1,3 @@
-/**
- * Which scopes a sign-in asks for, and when a grant is short of them.
- * Pure: the discovery document is read elsewhere.
- */
-
-/** What the commands use. `connectors.host` is not one of them. */
 export const WANTED_SCOPES = [
   'offline_access',
   'content:read',
@@ -18,34 +12,21 @@ export const WANTED_SCOPES = [
   'keys.manage',
 ] as const;
 
-/**
- * The scopes to register and request.
- *
- * No document uses the whole set: a current server publishes every one of
- * them. A document that lists scopes is taken at its word, including when
- * none of these are on it, so registration is not sent a scope it will
- * refuse. `connectors.host` is never one, even if a document lists it.
- */
+// A document that lists scopes is taken at its word, even when none of ours are on it.
 export function chooseScopes(supported: readonly string[] | undefined): string[] {
   if (!supported) return [...WANTED_SCOPES];
   const offered = new Set(supported);
   return WANTED_SCOPES.filter((scope) => offered.has(scope));
 }
 
-/** `content:write` covers `content:read`, and the same for the other pairs we ask for. */
 export function scopeCovers(held: readonly string[], required: string): boolean {
   if (held.includes(required)) return true;
   if (!required.endsWith(':read')) return false;
   return held.includes(`${required.slice(0, -'read'.length)}write`);
 }
 
-/**
- * Which of `required` the grant does not cover.
- *
- * An empty grant is not a shortfall. A token that did not report a scope is
- * not evidence that the grant is narrow, and treating it as one sends the
- * person through consent on every launch.
- */
+// An empty grant is no shortfall: a token that reports no scope would otherwise send the person
+// through consent on every launch.
 export function missingScopes(granted: string | undefined, required: readonly string[]): string[] {
   const held = (granted ?? '').split(/\s+/).filter(Boolean);
   if (held.length === 0) return [];
@@ -68,11 +49,8 @@ const sameScopes = (a: readonly string[], b: readonly string[]) => {
   return norm(a) === norm(b);
 };
 
-/**
- * Re-consent only when the offer or the answer changed since the last
- * exchange. The same shortfall twice is the server's answer, and asking
- * again would sign the person out on every launch.
- */
+// Re-consent only when the offer or the answer changed since the last exchange: the same
+// shortfall twice is the server's answer, and asking again would repeat on every launch.
 export function decideReconsent(input: {
   record: GrantRecord | undefined;
   advertised: string[];
@@ -93,7 +71,7 @@ export function decideReconsent(input: {
   return { reconsent: true, missing, remember: null };
 }
 
-/** An absent scope means the grant matches the request (RFC 6749 section 5.1). */
+// An absent scope means the grant matches the request (RFC 6749 section 5.1).
 export function scopesGranted(body: { scope?: string }, requested: readonly string[]): string[] {
   const reported = body.scope?.split(/\s+/).filter(Boolean);
   return reported?.length ? reported : [...requested];

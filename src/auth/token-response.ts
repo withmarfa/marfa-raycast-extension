@@ -1,8 +1,3 @@
-/**
- * A token endpoint's answer, as a value. The refusal code has to survive:
- * a forgotten client and an expired grant are different recoveries.
- */
-
 export class OAuthError extends Error {
   readonly code: string;
 
@@ -34,7 +29,7 @@ export type TokenOutcome =
 
 const REFUSAL = 'The token endpoint refused the request.';
 
-/** Codes this extension recovers from. Anything else is not shown and not acted on. */
+// Any other code is mapped away, so server text is never shown or acted on.
 const RECOGNISED_CODES = new Set([
   'invalid_request',
   'invalid_client',
@@ -68,7 +63,6 @@ export function oauthErrorFrom(status: number, body: unknown): OAuthError {
   return new OAuthError(recognisedCode(undefined, status), REFUSAL);
 }
 
-/** A 2xx with no access token is a refusal. The field is the whole success. */
 export function readTokenOutcome(status: number, body: unknown): TokenOutcome {
   const parsed = (typeof body === 'object' && body !== null ? body : {}) as TokenResponseBody;
   const ok = status >= 200 && status < 300;

@@ -9,7 +9,6 @@ import { imageSource } from '../item-view';
 import { useImageUrl } from '../use-image';
 import { ItemDetail } from './ItemDetail';
 
-/** The tallest a picture is drawn in the list's side panel, in points. */
 const PICTURE_HEIGHT = 280;
 
 export function EntryListItem({
@@ -23,7 +22,6 @@ export function EntryListItem({
   entry: Entry;
   registry: Registry;
   showingDetail: boolean;
-  /** The row in view, the only one whose picture is fetched. */
   selected: boolean;
   onChanged: () => void;
   listActions: ReactNode;

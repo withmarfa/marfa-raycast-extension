@@ -9,40 +9,25 @@ import {
   resolveSchemaFields,
 } from './schema-fields';
 
-/**
- * How an item reads, resolved against the registry the server returned.
- *
- * Marfa instances register their own types, so nothing here reads a type by
- * name beyond the note: a type's label, fields and the fields that name it come
- * from the registry, walked through `parent` so a subtype inherits its parent's.
- * The other identifiers below are the types the clipboard writes.
- */
-
 export const NOTE_TYPE = 'core.note';
 export const BOOKMARK_TYPE = 'core.bookmark';
 export const FILE_TYPE = 'core.file';
 export const IMAGE_TYPE = 'core.file.image';
 
 export interface Registry {
-  /** Every type the server answered, system ones included. */
   types: readonly TypeDefinition[];
   type(typeId: string): TypeDefinition | undefined;
-  /** The type and its ancestors, nearest first. */
   lineage(typeId: string): TypeDefinition[];
   label(typeId: string): string;
   namespace(typeId: string): Namespace;
   titleField(typeId: string): string | undefined;
   bodyField(typeId: string): string | undefined;
-  /** Every field the type carries, inherited ones included. */
   fields(typeId: string): Record<string, FieldDefinition>;
   required(typeId: string): Set<string>;
-  /** A note or a type declared beneath one, which the other apps list as notes too. */
   isNote(typeId: string): boolean;
   titleOf(item: Item): string;
   subtitleOf(item: Item): string;
-  /** The markdown a detail pane shows for the item. */
   bodyOf(item: Item): string;
-  /** Types a person would filter by, ordered by label. */
   filterable(): TypeDefinition[];
 }
 
@@ -125,11 +110,7 @@ export function buildRegistry(answered: readonly TypeDefinition[] | undefined): 
   };
 }
 
-/**
- * The properties an edit changed, and only those. Sending the whole form
- * would overwrite a field someone else changed meanwhile with the value this
- * form happened to load.
- */
+// Only what changed: the whole form would overwrite a field someone else changed meanwhile.
 export function changedProperties(
   before: Record<string, unknown>,
   after: Record<string, unknown>,
@@ -137,7 +118,6 @@ export function changedProperties(
   return Object.fromEntries(Object.entries(after).filter(([key, value]) => before[key] !== value));
 }
 
-/** Tags as typed: comma-separated, trimmed, each once, in the order first given. */
 export function parseTags(input: string | undefined): string[] {
   const tags = (input ?? '')
     .split(',')

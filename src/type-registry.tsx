@@ -7,10 +7,6 @@ import type { TypeDefinition } from './marfa';
 import type { FieldDefinition } from './schema-fields';
 import { useRegistry } from './use-registry';
 
-/**
- * Every type the server holds, and what each one declares, inherited fields
- * included, rendered as what the schema says rather than as its JSON.
- */
 function TypeRegistry() {
   const { registry, isLoading, error, revalidate } = useRegistry();
   const types = [...registry.types].sort((a, b) => a.id.localeCompare(b.id));
@@ -81,7 +77,6 @@ function TypeDetail({ type, registry }: { type: TypeDefinition; registry: Regist
   const fields = Object.entries(registry.fields(type.id));
   const titleField = registry.titleField(type.id);
   const bodyField = registry.bodyField(type.id);
-  // The nearest type in the chain that declares the field, which is the one whose declaration counts.
   const declaredBy = (name: string) =>
     registry.lineage(type.id).find((ancestor) => name in (ancestor.fields ?? {}))?.id ?? type.id;
 

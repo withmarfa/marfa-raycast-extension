@@ -44,18 +44,13 @@ function cleanTags(tags: string[] | undefined): string[] {
   return [...new Set((tags ?? []).map((tag) => tag.replace(/^#/, '').trim()).filter(Boolean))];
 }
 
-/**
- * The same plan and validator the capture form uses, so the tool and a
- * person are refused for the same reasons, with the event's time zone
- * defaulted to the device's as the form defaults it.
- */
 function buildProperties(registry: Registry, input: Input): Record<string, unknown> {
   if (!registry.type(input.type)) {
     throw new Error(
       `This server has no type called ${input.type}. Call list-types to see what it holds.`,
     );
   }
-  // Every declared field, with none reserved: a tool renders no controls of its own.
+  // No field is reserved: a tool renders no controls of its own.
   const plan = planCaptureForm(registry.types, input.type, {
     titleField: registry.titleField(input.type),
     bodyField: registry.bodyField(input.type),
@@ -88,7 +83,6 @@ async function readRegistry(): Promise<Registry> {
   }
 }
 
-/** The defaults the tool adds to what it was given, so the confirmation shows what is written. */
 function addedDefaults(input: Input): { name: string; value: string }[] {
   const properties = Array.isArray(input.properties) ? input.properties : [];
   const supplied = new Set(
@@ -123,7 +117,6 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   };
 };
 
-/** Writes an item of any type the server holds, exactly as the capture form does. */
 export default async function tool(input: Input) {
   const registry = await readRegistry();
   const properties = buildProperties(registry, input);

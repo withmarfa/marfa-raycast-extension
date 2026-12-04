@@ -1,7 +1,3 @@
-/**
- * Where this extension keeps the client it registered, per issuer. The key
- * names are the ones a previous install wrote, so an old record is found.
- */
 import { LocalStorage } from '@raycast/api';
 import type { StoredClientRegistration } from './client-record';
 import { stripTrailingSlash } from './issuer';

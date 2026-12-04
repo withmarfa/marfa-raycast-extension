@@ -2,13 +2,6 @@ import { Color, Icon, type Image } from '@raycast/api';
 import type { Registry } from './display';
 import type { Namespace } from './schema-fields';
 
-/**
- * How a type looks in a list. The registry supplies labels; a glyph is the one
- * thing it does not, so the core vocabulary gets curated ones, a subtype
- * inherits its nearest ancestor's through `parent`, and anything else takes
- * its namespace's.
- */
-
 interface Appearance {
   icon: Icon;
   color: Color;
@@ -55,7 +48,6 @@ function appearance(registry: Registry, typeId: string): Appearance {
   return NAMESPACE_APPEARANCE[registry.namespace(typeId)];
 }
 
-/** A muted icon marks an item that is not active, such as one in the Trash. */
 export function typeIcon(registry: Registry, typeId: string, muted = false): Image.ImageLike {
   const { icon, color } = appearance(registry, typeId);
   return { source: icon, tintColor: muted ? Color.SecondaryText : color };

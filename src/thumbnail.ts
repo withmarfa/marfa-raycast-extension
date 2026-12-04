@@ -1,9 +1,5 @@
-/**
- * A thumbnail field's value: a PNG, JPEG or WebP data URI of canonical base64,
- * at most 16 KiB decoded and beginning with its format's signature. The server
- * refuses anything else, so it is checked here first, where the refusal can
- * name the file.
- */
+// The server refuses any other thumbnail (`items/thumbnail-format`); it is checked here first so
+// the refusal can name the file.
 
 export const THUMBNAIL_MAX_BYTES = 16 * 1024;
 
@@ -21,7 +17,6 @@ const SIGNATURES: { mime: string; matches: (bytes: Uint8Array) => boolean }[] = 
   },
 ];
 
-/** The data URI for an image's bytes, or why they cannot be a thumbnail. */
 export function thumbnailFromBytes(bytes: Uint8Array): { value: string } | { error: string } {
   const format = SIGNATURES.find((signature) => signature.matches(bytes));
   if (!format) return { error: 'A thumbnail must be a PNG, JPEG or WebP image' };
@@ -33,7 +28,6 @@ export function thumbnailFromBytes(bytes: Uint8Array): { value: string } | { err
   return { value: `data:${format.mime};base64,${Buffer.from(bytes).toString('base64')}` };
 }
 
-/** A data URI as supplied in text, checked the same way. */
 export function checkThumbnail(value: string): { value: string } | { error: string } {
   const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]*={0,2})$/.exec(value);
   if (!match) return { error: 'A thumbnail must be a PNG, JPEG or WebP data URI in base64' };

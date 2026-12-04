@@ -1,12 +1,3 @@
-/**
- * A note is named by its first line as it reads, without its markdown.
- *
- * A note's stored `title` is not its name: Memos WithMarfa never writes one and
- * Marfa Mini treats it as a date stamp, so a list titled by it would disagree
- * with every other app showing the same notes. This follows Memos WithMarfa's
- * rule line for line, so the three apps name a note the same way.
- */
-
 export const UNTITLED = 'Untitled';
 
 export function noteTitle(markdown: string): string {
@@ -17,7 +8,6 @@ export function noteTitle(markdown: string): string {
   return UNTITLED;
 }
 
-/** What a list row shows under the title: the body after the line that names it. */
 export function noteExcerpt(markdown: string, limit = 120): string {
   const lines = markdown.split(/\r\n|\r|\n/);
   const named = lines.findIndex((line) => plainText(line.slice(0, 300)) !== '');
@@ -70,8 +60,7 @@ function withoutHeadingMarks(text: string): string {
 }
 
 function withoutInlineMarks(text: string): string {
-  // Escaped punctuation and code span contents are literal; they sit out the
-  // stripping as private-use characters.
+  // Escaped punctuation and code span contents are literal: shielded from the stripping.
   let plain = text.replace(/\\([!-/:-@[-`{-~])/g, (_, char: string) => shielded(char));
   plain = plain.replace(/`([^`]+)`/g, (_, code: string) => shielded(code));
   plain = plain.replace(/(!?)\[([^[\]]*)\]\(([^()\s]*)\)/g, (_, bang: string, words: string) =>
@@ -84,8 +73,7 @@ function withoutInlineMarks(text: string): string {
   plain = plain.replace(/\b_([^_\s][^_]*)_\b/g, '$1');
   // A backslash ending the line is a hard break.
   if (plain.endsWith('\\')) plain = plain.slice(0, -1);
-  // The editor writes a character that would otherwise change the parse as a
-  // numeric reference, the only kind the store holds.
+  // Numeric character references only: no other kind is decoded.
   plain = plain.replace(/&#(x[0-9A-Fa-f]{1,6}|[0-9]{1,7});/g, (whole, ref: string) => {
     const value = ref.startsWith('x') ? parseInt(ref.slice(1), 16) : parseInt(ref, 10);
     return value <= 0x10ffff ? String.fromCodePoint(value) : whole;

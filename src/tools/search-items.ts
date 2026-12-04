@@ -13,10 +13,6 @@ type Input = {
   type?: string;
 };
 
-/**
- * Full rows, so the model can answer from them without a second call: the
- * item's name as the apps show it, its text, tags and when it last changed.
- */
 export default async function tool(input: Input) {
   try {
     await ensureSignedIn();

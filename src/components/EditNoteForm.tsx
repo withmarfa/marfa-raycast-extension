@@ -15,13 +15,8 @@ import { conflictCurrent } from '../failure';
 import { showFailure } from '../feedback';
 import { getItem, updateItem, type Item } from '../marfa';
 
-/**
- * Edits a note's body against the version the form loaded.
- *
- * The form reads the note afresh rather than trusting the list row, which may
- * be minutes old: an edit based on a stale read turns someone else's change
- * into a conflict nobody needed.
- */
+// Read afresh, not from the list row, which may be minutes old: a stale base turns someone
+// else's change into a needless conflict.
 export function EditNoteForm({ id, onSaved }: { id: string; onSaved: () => void }) {
   const { pop } = useNavigation();
   const {
@@ -29,8 +24,6 @@ export function EditNoteForm({ id, onSaved }: { id: string; onSaved: () => void 
     isLoading,
     revalidate,
   } = usePromise(async (itemId: string) => (await getItem(itemId)).item, [id], {
-    // Nothing on an empty form can be saved, so a note that cannot be read
-    // closes the form rather than leaving a Save that does nothing.
     onError: (error) => {
       void showFailure(error, 'Opening the note');
       pop();
@@ -59,7 +52,6 @@ export function EditNoteForm({ id, onSaved }: { id: string; onSaved: () => void 
     }
     const toast = await showToast({ style: Toast.Style.Animated, title: 'Saving' });
     try {
-      // A note's body keeps both copies under its merge policy, so a collision is settled rather than refused.
       const saved = await updateItem({
         id: item.id,
         version: item.version,
@@ -103,7 +95,7 @@ export function EditNoteForm({ id, onSaved }: { id: string; onSaved: () => void 
   );
 }
 
-/** Keyed by version, so a reload after a collision shows the server's text. */
+// Keyed by version, so a reload after a collision shows the server's text.
 function BodyField({ item }: { item: Item }) {
   return (
     <Form.TextArea
@@ -120,12 +112,6 @@ function bodyText(properties: Record<string, unknown>): string {
   return typeof properties.body === 'string' ? properties.body : '';
 }
 
-/**
- * An edit the server could not merge: a collision no merge policy settles, or
- * one based on a version the server no longer keeps. Nothing is merged here:
- * the person sees both texts, keeps theirs on the clipboard if they want it,
- * and edits the current version.
- */
 function CollisionView({
   mine,
   theirs,

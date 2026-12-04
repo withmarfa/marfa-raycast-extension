@@ -2,35 +2,19 @@ import type { FormPlan, PlannedField } from './capture-plan';
 import { isValidEmail, isValidTimeZone, isValidUrl, RESERVED_ITEM_FIELDS } from './schema-fields';
 import { checkThumbnail } from './thumbnail';
 
-/**
- * Turning what a person typed into what the server accepts, and refusing it
- * here when the server would refuse it there. Errors are keyed by field name,
- * so a form generated over any schema has somewhere to show each one.
- */
 export type CaptureErrors = Record<string, string>;
 
-/**
- * The form's own controls, which are not schema fields. The prefix is safe
- * only because the planner refuses to render a schema field that starts with
- * it: the server accepts a field named `__extra`, and several types declare
- * one named `tags`.
- */
+// The form's own controls, not schema fields. The prefix is safe only because the planner
+// refuses to render a schema field that starts with it.
 export const FORM_FIELD_PREFIX = '__';
 export const EXTRA_PROPERTIES_FIELD = '__extra';
 export const RAW_JSON_FIELD = '__raw';
 export const TAGS_FIELD = '__tags';
 export const FILE_FIELD = '__file';
 
-/**
- * What a schema states only in prose, per type. A type absent from here still
- * gets a complete, validated form; a stale entry costs one slightly worse
- * check on one field. `core.event`'s `end_timezone` says "absent means the
- * event ends in the zone it started in", and no field can express that.
- */
 const CROSS_FIELD_CHECKS: Record<
   string,
   {
-    /** The fields the rule reads, so an edit judges it only when one of them changed. */
     fields: string[];
     check: (properties: Record<string, unknown>) => { field: string; message: string } | null;
   }[]
@@ -62,7 +46,6 @@ const CROSS_FIELD_CHECKS: Record<
   ],
 };
 
-/** Applied after the properties are built: what to leave out, rather than what is wrong. */
 const NORMALIZERS: Record<string, (properties: Record<string, unknown>) => void> = {
   'core.event': (properties) => {
     // Absent already means the zone it started in.
@@ -70,11 +53,7 @@ const NORMALIZERS: Record<string, (properties: Record<string, unknown>) => void>
   },
 };
 
-/**
- * Fields a type must show even when the form is collapsed, because the form
- * gives them a value of its own. `timezone` is `core.event`'s fifteenth field,
- * and an event without one advances in UTC.
- */
+// Shown even when the form is collapsed, because the form gives them a value of its own.
 const ALWAYS_SHOWN: Record<string, string[]> = {
   'core.event': ['timezone', 'end_timezone'],
 };
@@ -83,11 +62,7 @@ export function alwaysShownFields(typeId: string): ReadonlySet<string> {
   return new Set(ALWAYS_SHOWN[typeId] ?? []);
 }
 
-/**
- * Fields filled in from the device when the caller names none: the form's
- * start zone, and the capture tool's. Only for the types listed, so a place's
- * time zone is never set to wherever the person happens to be.
- */
+// Only for the types listed, so a place's time zone is never set to wherever the person is.
 const DEVICE_ZONE_FIELDS: Record<string, string[]> = {
   'core.event': ['timezone'],
 };
@@ -97,7 +72,6 @@ export function captureDefaults(typeId: string, deviceZone: string): Record<stri
   return Object.fromEntries(fields.map((field) => [field, deviceZone]));
 }
 
-/** The types this file knows anything specific about, asserted by a test. */
 export const TYPES_WITH_RULES = Object.keys({
   ...CROSS_FIELD_CHECKS,
   ...NORMALIZERS,
@@ -105,7 +79,6 @@ export const TYPES_WITH_RULES = Object.keys({
   ...DEVICE_ZONE_FIELDS,
 }).sort();
 
-/** The zone this machine is in: an event keeps its own zone, and the device's is the likely one. */
 export function deviceTimeZone(): string {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return zone && isValidTimeZone(zone) ? zone : 'UTC';
@@ -113,7 +86,7 @@ export function deviceTimeZone(): string {
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const OFFSET = /(Z|[+-]\d{2}:?\d{2})$/i;
-/** Decimal notation only: `Number()` would also read `0x10` as sixteen. */
+// Decimal only: `Number()` would also read `0x10` as sixteen.
 const DECIMAL = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
 
 function coerceScalar(
@@ -135,10 +108,7 @@ function coerceScalar(
   return { value: raw };
 }
 
-/**
- * A date-only string as the day it names, in the reader's own zone.
- * `new Date('2026-03-15')` is UTC midnight, the fourteenth west of Greenwich.
- */
+// `new Date('2026-03-15')` is UTC midnight, the fourteenth west of Greenwich, so read the day locally.
 function parseDateText(text: string): Date | null {
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (dateOnly) {
@@ -149,13 +119,12 @@ function parseDateText(text: string): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-/** The calendar day a person picked, in their own zone; an ISO string cut at ten is the UTC day. */
+// Local day: an ISO string cut at ten is the UTC day.
 function localDate(value: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${String(value.getFullYear())}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }
 
-/** One field's value, or an error about it. Blank means absent throughout. */
 function readField(field: PlannedField, raw: unknown): { value?: unknown } | { error: string } {
   switch (field.kind) {
     case 'checkbox':
@@ -170,17 +139,15 @@ function readField(field: PlannedField, raw: unknown): { value?: unknown } | { e
       if (raw instanceof Date) {
         return { value: field.kind === 'date' ? localDate(raw) : raw.toISOString() };
       }
-      // Text comes from the tool and from a revived draft; what cannot be read
-      // is refused rather than dropped.
+      // Text comes from the tool and from a revived draft; what cannot be read is refused, not dropped.
       const text = typeof raw === 'string' ? raw.trim() : '';
       if (!text) return {};
       const parsed = parseDateText(text);
       if (!parsed) return { error: `${field.title} is not a date this can read` };
       if (field.kind === 'datetime') {
-        // A bare day is the server's all-day shape, and goes as it is.
         if (DATE_ONLY.test(text)) return { value: text };
-        // A time with no offset names no instant; reading it in this machine's
-        // zone would move an event booked elsewhere.
+        // A time with no offset names no instant; reading it in this machine's zone would
+        // move an event booked elsewhere.
         if (!OFFSET.test(text)) {
           return { error: `${field.title} needs a zone offset, such as Z or +01:00` };
         }
@@ -258,8 +225,7 @@ function readField(field: PlannedField, raw: unknown): { value?: unknown } | { e
     default: {
       const text = typeof raw === 'string' ? raw.trim() : '';
       if (!text) return {};
-      // A body keeps its leading indent and its line breaks: an indented first
-      // line is a code block in markdown.
+      // A body keeps its leading indent: an indented first line is a code block in markdown.
       if (field.kind === 'textarea') {
         if (field.maxLength !== undefined && (raw as string).length > field.maxLength) {
           return { error: `${field.title} takes at most ${String(field.maxLength)} characters` };
@@ -272,7 +238,7 @@ function readField(field: PlannedField, raw: unknown): { value?: unknown } | { e
       if (field.rawType === 'email' && !isValidEmail(text)) {
         return { error: `${field.title} must be an email address` };
       }
-      // A form constrains an enum with a dropdown; nothing constrains the tool.
+      // The form's dropdown constrains an enum; nothing constrains the tool.
       if (field.enumValues?.length && !field.enumValues.includes(text)) {
         return { error: `${field.title} must be one of: ${field.enumValues.join(', ')}` };
       }
@@ -284,23 +250,13 @@ function readField(field: PlannedField, raw: unknown): { value?: unknown } | { e
   }
 }
 
-/**
- * The properties to send, or every reason not to, all at once, so a person
- * does not submit repeatedly to find the next one.
- */
 export function buildCaptureProperties(
   plan: FormPlan,
   typeId: string,
   values: Record<string, unknown>,
-  /**
-   * For an edit, what the form would build for the item untouched. A rule
-   * across fields is then judged only when the person changed one of its
-   * fields: a stored value the server took must not block an unrelated edit.
-   */
+  // For an edit: what the untouched form would build, so a stored value the server took does not block an unrelated edit.
   baseline?: Record<string, unknown>,
 ): { properties: Record<string, unknown> } | { errors: CaptureErrors } {
-  // A type the registry does not hold gets its properties as JSON: there is no
-  // schema to build a form from, and the server validates what it knows.
   if (!plan.known) {
     const raw = values[RAW_JSON_FIELD];
     const text = typeof raw === 'string' ? raw.trim() : '';
@@ -352,19 +308,14 @@ export function buildCaptureProperties(
   return { properties };
 }
 
-/**
- * What the form would send for values nobody has touched: each field read
- * alone, the type's normalizing applied, and the fields that cannot be read
- * named. An edit compares against this rather than the stored value, so a
- * value the form only respells is not taken for a change.
- */
+// An edit compares against this, not the stored value, so a value the form only respells is not
+// taken for a change.
 export function baselineProperties(
   fields: readonly PlannedField[],
   typeId: string,
   values: Record<string, unknown>,
 ): {
   properties: Record<string, unknown>;
-  /** The same before the type's normalizing, as a rule across fields reads them. */
   read: Record<string, unknown>;
   unreadable: Set<string>;
 } {
@@ -380,12 +331,7 @@ export function baselineProperties(
   return { properties, read, unreadable };
 }
 
-/**
- * Text values as the form's controls would have produced them, so the tool
- * and the form answer to one validator: a `Date` for a date, an array for a
- * tag picker, a boolean for a checkbox. Every field counts, not only the ones
- * a form shows before its toggle.
- */
+// Text as the form's controls would have produced it, so the tool and the form share one validator.
 export function valuesFromText(
   plan: FormPlan,
   properties: readonly { name: string; value: string }[],
@@ -431,16 +377,8 @@ export function valuesFromText(
   return values;
 }
 
-/** Properties the server resolves onto every type, whatever the type declares. */
 const UNIVERSAL_FIELDS = new Set(['links', 'attachments']);
 
-/**
- * `key: value` lines, for what a person knows that the type does not declare.
- * `true` and `false` become booleans, and a number written as its canonical
- * self a number, so `01234` stays text. A key naming an item field is refused,
- * as the server refuses it, and so is one the type declares, which has its own
- * checked control.
- */
 export function parseAdditionalProperties(
   raw: string | undefined,
   declared: Iterable<string> = [],

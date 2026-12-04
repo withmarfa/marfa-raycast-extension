@@ -7,16 +7,6 @@ import {
   resolveSchemaFields,
 } from './schema-fields';
 
-/**
- * A capture form, derived from what the server says a type is: each field's
- * kind, description, whether it is required, and an enum's values. Nothing
- * here names a type, so a type an instance registered gets as good a form as
- * a core one.
- *
- * Pure: it takes the registry and returns data, so the mapping is tested
- * without rendering anything.
- */
-
 export type FieldKind =
   | 'text'
   | 'textarea'
@@ -35,36 +25,25 @@ export interface PlannedField {
   name: string;
   kind: FieldKind;
   title: string;
-  /** The schema's description, shown as the field's help text. */
   info?: string;
   required: boolean;
   enumValues?: string[];
-  /** For a list, what each entry is, so the values can be coerced. */
   itemsType?: string;
-  /** The declared type, kept for validation and for messages that name it. */
   rawType: string;
   maxLength?: number;
   maxItems?: number;
 }
 
 export interface FormPlan {
-  /** Rendered immediately. */
   primary: PlannedField[];
-  /** Behind a toggle, because a seventeen-field form is not a capture form. */
   secondary: PlannedField[];
-  /** Declared fields that cannot be set here, named rather than dropped. */
   shadowed: string[];
-  /** False when the registry has never heard of this type. */
   known: boolean;
 }
 
-/** How many optional fields show before the rest go behind the toggle, the same for every type. */
 const PRIMARY_OPTIONAL_LIMIT = 6;
 
-/**
- * A total record, so a kind the server adds stops the build here. The runtime
- * fallback to JSON is for the other direction: a server newer than this build.
- */
+// Total, so a kind the server adds stops the build here; a server newer than this build falls back to JSON at run time.
 const KIND_BY_TYPE: Record<FieldType, FieldKind> = {
   string: 'text',
   number: 'number',
@@ -80,7 +59,6 @@ const KIND_BY_TYPE: Record<FieldType, FieldKind> = {
   thumbnail: 'thumbnail',
 };
 
-/** Entry kinds a list can take one per line. Anything else is a structure, and needs JSON. */
 const SCALAR_ITEM_TYPES = new Set(['string', 'number', 'integer', 'boolean', 'date', 'datetime']);
 
 const FORMAT_INFO: Record<string, string> = {
@@ -88,10 +66,6 @@ const FORMAT_INFO: Record<string, string> = {
   iso3166: 'A two-letter country code, such as GB.',
 };
 
-/**
- * One field's control. The type's body field gets room to type in, and an
- * enum with no values is a string, as the server's validator reads it.
- */
 export function classifyField(
   name: string,
   field: FieldDefinition,
@@ -122,16 +96,10 @@ export function classifyField(
   };
 }
 
-/**
- * The form for a type, ordered and split. The display hints lead, then
- * everything required, then the optional fields in declared order.
- *
- * A required field is never behind the toggle, or the form refuses to submit
- * without showing where. Nor is a field the caller pins, since a hidden
- * control supplying a value writes something nobody chose. A JSON box and a
- * field the schema keeps out of search, the one sign it gives of machine
- * content, are demoted wherever they are declared.
- */
+// A required field is never behind the toggle, or the form refuses to submit without showing
+// where. Nor is a pinned field: a hidden control supplying a value writes something nobody
+// chose. A JSON box and a field the schema keeps out of search, its one sign of machine
+// content, are demoted.
 export function planCaptureForm(
   types: readonly TypeDefinition[] | undefined,
   typeId: string,
@@ -139,9 +107,7 @@ export function planCaptureForm(
     titleField?: string;
     bodyField?: string;
     toTitle: (key: string) => string;
-    /** Fields the form supplies a value for, which must stay visible. */
     alwaysShow?: ReadonlySet<string>;
-    /** Names the form's own controls use, which a schema field may not collide with. */
     reservedByForm?: (name: string) => boolean;
   },
 ): FormPlan {
@@ -153,9 +119,7 @@ export function planCaptureForm(
   const planned: PlannedField[] = [];
 
   for (const [name, field] of Object.entries(fields)) {
-    // The server refuses to register a field named like an item field, so this
-    // only arises on a type registered before that rule; a control that did
-    // nothing would be worse than naming it.
+    // Named rather than rendered: a control for it would do nothing.
     if (RESERVED_ITEM_FIELDS.has(name) || hints.reservedByForm?.(name)) {
       shadowed.push(name);
       continue;

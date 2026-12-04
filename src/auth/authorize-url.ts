@@ -1,11 +1,3 @@
-/**
- * The authorization URL.
- *
- * Raycast's `authorizationRequest` mints the PKCE pair and the redirect, and
- * it cannot carry a client id that does not exist yet or `prompt=consent`.
- * The URL is built from that one request so the challenge still matches the
- * verifier exchanged afterwards.
- */
 export interface AuthorizeUrlParams {
   endpoint: string;
   clientId: string;
@@ -13,7 +5,6 @@ export interface AuthorizeUrlParams {
   scope: string;
   codeChallenge: string;
   state: string;
-  /** Both consent gates honour this ahead of a stored grant. */
   forceConsent?: boolean;
 }
 
