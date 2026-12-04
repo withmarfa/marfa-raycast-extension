@@ -46,8 +46,8 @@ describe('formatDay', () => {
   });
 
   it('counts calendar days across a daylight-saving change', () => {
-    // Two local midnights are 23 or 25 hours apart across a transition, and flooring that gave the wrong
-    // day: on 10 March, items from the 8th and 9th both said "Yesterday". The pinned zone makes it reachable.
+    // Two local midnights are 23 or 25 hours apart across a transition, so flooring hours gives the
+    // wrong day: items from 8 and 9 March would both say "Yesterday". The pinned zone makes it reachable.
     vi.setSystemTime(new Date('2026-03-09T17:00:00.000Z'));
     expect(formatDay('2026-03-08T17:00:00.000Z')).toBe('Yesterday');
 
@@ -71,8 +71,7 @@ describe('formatDay', () => {
   });
 
   it('never labels a future date with a weekday', () => {
-    // A future date subtracts to a negative, which an unbounded `< 7` admitted: next September rendered
-    // as "Sunday".
+    // A future date subtracts to a negative, which an unbounded `< 7` would admit, naming a weekday.
     expect(formatDay('2026-09-06T12:00:00.000Z')).toBe(
       asDate('2026-09-06T12:00:00.000Z', { month: 'short', day: 'numeric' }),
     );

@@ -257,8 +257,8 @@ describe('a type this server has no schema for', () => {
 
 describe('a list entry that does not parse', () => {
   it('is refused rather than sent as whatever it was', () => {
-    // A number list shipped the raw string, and a boolean list mapped anything but true to false,
-    // sending a value the person never stated.
+    // Watches for a number list sent as the raw string, and a boolean list that maps anything but
+    // true to false: both send a value the person never stated.
     expect(build({ counts: '1\nabc' })).toEqual({
       errors: { counts: expect.stringContaining('not a number') },
     });
