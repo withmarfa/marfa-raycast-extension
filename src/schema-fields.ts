@@ -140,8 +140,7 @@ export function namespaceOf(typeId: string): Namespace {
 
 export function isValidTimeZone(value: string): boolean {
   if (value === 'UTC') return true;
-  if (!/^[A-Z][A-Za-z_-]*(\/[A-Z][A-Za-z0-9_+-]*)+$/.test(value)) return false;
-  if (value.startsWith('Etc/GMT')) return false;
+  if (!/^[A-Z][A-Za-z0-9_+-]*(\/[A-Z][A-Za-z0-9_+-]*)*$/.test(value)) return false;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value });
     return true;
