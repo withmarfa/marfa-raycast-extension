@@ -50,6 +50,20 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "inbox",
+      "title": "Inbox",
+      "description": "The items that changed most recently in your Marfa, newest first",
+      "interval": "15m"
+    },
+    {
+      "name": "instance-stats",
+      "title": "Instance Stats",
+      "description": "How many items your Marfa holds: active, archived and in the Trash, with the types in use and the top tag",
+      "interval": "15m"
+    }
+  ],
   "tools": [
     {
       "name": "search-items",
@@ -134,7 +148,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.14.1",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3",
     "@withmarfa/client": "0.0.119",
     "turndown": "7.2.5"

@@ -3,6 +3,11 @@ import type { Registry } from './display';
 import type { Edge, Item } from './marfa';
 import { RESERVED_ITEM_FIELDS } from './schema-fields';
 
+export function webUrl(item: Item): string | undefined {
+  const url = item.properties.url;
+  return typeof url === 'string' && /^https?:\/\//.test(url) ? url : undefined;
+}
+
 const CONVENTIONAL_BODY_FIELDS = ['body', 'description', 'text', 'notes'];
 
 export function bodyFieldsToRender(bodyField: string | undefined): string[] {

@@ -16,7 +16,7 @@ import { ReauthorizeAction } from './ReauthorizeAction';
 import { parseTags, type Registry } from '../display';
 import { describeFailure } from '../failure';
 import { showFailure } from '../feedback';
-import { threadPlacement } from '../item-view';
+import { threadPlacement, webUrl } from '../item-view';
 import {
   addTags,
   type Entry,
@@ -32,11 +32,6 @@ import {
 import { CaptureForm } from './CaptureForm';
 import { EditItemForm } from './EditItemForm';
 import { EditNoteForm } from './EditNoteForm';
-
-export function webUrl(item: Item): string | undefined {
-  const url = item.properties.url;
-  return typeof url === 'string' && /^https?:\/\//.test(url) ? url : undefined;
-}
 
 export function ItemActions({
   entry,

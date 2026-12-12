@@ -38,6 +38,13 @@ declare namespace Preferences {
   export type Status = ExtensionPreferences & {}
 }
 
+declare namespace Preferences {
+  namespace Widgets {
+    export type Inbox = ExtensionPreferences & {}
+    export type InstanceStats = ExtensionPreferences & {}
+  }
+}
+
 declare namespace Arguments {
   /** Arguments passed to the `browse` command */
   export type Browse = {}

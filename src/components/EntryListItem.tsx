@@ -4,8 +4,8 @@ import { typeIcon } from '../appearance';
 import { formatWhen } from '../dates';
 import type { Registry } from '../display';
 import type { Entry } from '../marfa';
-import { ItemActions, webUrl } from './ItemActions';
-import { imageSource } from '../item-view';
+import { ItemActions } from './ItemActions';
+import { imageSource, webUrl } from '../item-view';
 import { useImageUrl } from '../use-image';
 import { ItemDetail } from './ItemDetail';
 

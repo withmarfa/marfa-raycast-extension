@@ -1,5 +1,11 @@
 # Marfa Changelog
 
+## [Added Widgets] - {PR_MERGE_DATE}
+
+- Add the Inbox widget: the 12 items that changed most recently, newest first
+- Add the Instance Stats widget: active, archived, and trashed items, the types in use, and the most used tag
+- Widgets read with an API Key and refresh every 15 minutes
+
 ## [Added Marfa] - {PR_MERGE_DATE}
 
 - Create a note, or an item of any type the server holds, with a form built from the type's schema, starting from the text you have selected
