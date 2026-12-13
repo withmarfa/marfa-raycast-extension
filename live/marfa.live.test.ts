@@ -14,6 +14,8 @@ const { followJob, describeJob } = await import('../src/bulk-job');
 const { exactTypeFilter } = await import('../src/type-filter');
 const { threadPlacement, groupRelations } = await import('../src/item-view');
 const { buildRegistry } = await import('../src/display');
+const { INBOX_LIMIT, inboxItems } = await import('../src/widget-inbox');
+const { statRows } = await import('../src/widget-stats');
 const { conflictCurrent, describeFailure, refusedFields } = failure;
 
 const stamp = Date.now().toString(36);
@@ -459,6 +461,46 @@ describe('the AI tools', () => {
     const events = await marfa.listItems({ state: 'active', type: 'core.event' });
     const stored = events.entries.find((e) => e.item.properties.title === `Event ${stamp}`);
     expect(stored).toBeDefined();
+  });
+});
+
+describe('the widgets', () => {
+  it('counts every state, and the overview agrees on the active items', async () => {
+    await note(`Counted ${stamp}`);
+    const [states, overview] = await Promise.all([marfa.itemCounts('state'), marfa.getOverview()]);
+    expect(states.active).toBeGreaterThan(0);
+    expect(overview.total).toBe(states.active);
+    const rows = statRows(states, overview);
+    expect(rows.slice(0, 3).map((row) => row.id)).toEqual(['active', 'archived', 'trashed']);
+    expect(rows[3]?.id).toBe('types');
+  });
+
+  it('counts by source, including its own', async () => {
+    await note(`Sourced ${stamp}`);
+    const [counts, current] = await Promise.all([marfa.itemCounts('source'), marfa.currentKey()]);
+    expect(counts[current.source]).toBeGreaterThan(0);
+  });
+
+  it('lists at most twelve of the most recently changed items, named as Browse names them', async () => {
+    const fresh = await note(`Newest ${stamp}\n\nbody`);
+    const [types, page] = await Promise.all([
+      marfa.listTypes(),
+      marfa.listItems({ state: 'active', limit: INBOX_LIMIT }),
+    ]);
+    const rows = inboxItems(page.entries, buildRegistry(types));
+    expect(rows.length).toBeLessThanOrEqual(12);
+    expect(rows[0]).toMatchObject({ id: fresh.item.id, title: `Newest ${stamp}` });
+  });
+
+  it('refuses the counts and the overview for a wrong key as unauthorized', async () => {
+    const good = prefs.apiKey;
+    prefs.apiKey = 'marfa_k1_wrong';
+    try {
+      expect(describeFailure(await refusal(marfa.itemCounts('state'))).kind).toBe('unauthorized');
+      expect(describeFailure(await refusal(marfa.getOverview())).kind).toBe('unauthorized');
+    } finally {
+      prefs.apiKey = good;
+    }
   });
 });
 

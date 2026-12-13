@@ -4,7 +4,7 @@ A Raycast extension for capturing to a Marfa server and browsing what every app 
 
 ## Instruction files
 
-- Before changing `src/`, read `src/AGENTS.md`: the server, edits, the capture form, and keys.
+- Before changing `src/`, read `src/AGENTS.md`: the server, edits, the capture form, keys, and widgets.
 - Before changing `src/tools/` or `ai.yaml`, read `src/tools/AGENTS.md` as well.
 - Each `AGENTS.md` has a `CLAUDE.md` symlink beside it, because Claude Code reads only `CLAUDE.md` where one exists in or above its working directory. Edit the `AGENTS.md`, never the link.
 - `ray lint` runs Prettier over every file in `src/`, Markdown included. Run `npx prettier --write` on a nested `AGENTS.md` after editing it.
@@ -19,6 +19,7 @@ A Raycast extension for capturing to a Marfa server and browsing what every app 
 ## Layout
 
 - `src/`: the commands (`browse.tsx`, `create-item.tsx`, and the rest named in `package.json`), their views in `src/components/`, and pure modules beside them. `src/marfa.ts` is the one door to the server.
+- `src/widgets/`: the widgets (`inbox.tsx`, `instance-stats.tsx`), which `widgets[]` in `package.json` names. Their data comes from `widget-data.ts`, with the decisions in `widget-inbox.ts` and `widget-stats.ts`.
 - `src/tools/`: the AI tools. `ai.yaml`: their instructions and evals.
 - `test/`: Vitest tests, outside `src/` because `ray lint` lints every file there.
 - `scripts/`: the `@withmarfa/*` version guard, the CI change classifier, and the comment check.
@@ -37,6 +38,7 @@ npm run build       # ray build -o ./dist
 ```
 
 - Build only to `./dist/`. A build to the repository root deletes `assets/`.
+- Widgets need `@raycast/api` 2.16 or later. `npm run dev` registers them with Raycast, and Manage Widgets adds one to Root Search.
 - `@types/react` and `@types/node` are pinned to the exact versions `@raycast/api` declares. A range duplicates the React types under the API package and breaks the type check.
 - TypeScript stays on 6 until `@raycast/eslint-config` supports 7: its `typescript-eslint` refuses TS 7, and `ray lint` then fails.
 - A guard runs before `typecheck`, `dev`, `test`, `test:live`, and `build` and fails when an installed `@withmarfa/*` package differs from the version `package-lock.json` resolved. The fix is `npm ci`. CI always installs clean, so only this guard catches a stale local tree.

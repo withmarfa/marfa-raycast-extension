@@ -318,6 +318,17 @@ export async function listTypes(): Promise<TypeDefinition[]> {
   return rows(await answer(marfa().GET('/types')));
 }
 
+export type Overview = components['schemas']['Overview'];
+
+// A count is absent for a state, type or source that holds nothing.
+export async function itemCounts(by: 'state' | 'type' | 'source'): Promise<Record<string, number>> {
+  return answer(marfa().GET('/items/stats', { params: { query: { by } } }));
+}
+
+export async function getOverview(): Promise<Overview> {
+  return answer(marfa().GET('/overview'));
+}
+
 export function serverUrl(): string {
   return getPreferenceValues<Preferences>().apiUrl.trim();
 }

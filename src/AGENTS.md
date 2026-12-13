@@ -49,6 +49,14 @@ Rules for the commands, views, and pure modules in `src/`. The root `AGENTS.md` 
 - An edit sends only the fields that changed (`changedKeyFields`), because the server refuses a write naming a reach the writer lacks. A map is sent only when its text changed, and a map the lines cannot show exactly is read-only (`mapIsEditable`), so the form never widens or narrows a key. A key's source never changes. A key that holds `connectors.host` shows its permissions and never sends them: naming that permission on an update is refused, and leaving it out of the list would take it away.
 - Show a new key once, and warn before revoking the key Raycast uses.
 
+## Widgets
+
+- A widget runs in the background (`LaunchType.Background`) and loads through `useCachedPromise`, so the last card shows at once. Raycast times a run out after 30 seconds, so `isLoading` must turn false on every path: pass the hook's through, and give `onError` a no-op, because the hook's default toast throws in a widget.
+- The server is reached only through `marfa.ts`, from `widget-data.ts`. A widget reads with the pasted API Key, because a background run cannot open the sign-in, and `requireApiKey` says so when there is none. The Raycast key's permissions do not include `instance.read`, so a widget never calls an endpoint that needs it. Instance Stats uses `GET /items/stats` and `GET /overview`, which need only a key that reaches a type.
+- A failure fills the card with `Widget.EmptyState` from `describeFailure`, keeps the template, and offers Open Extension Preferences first. A card shows no items beside a failure, so a refused key never leaves a stale list that looks current.
+- `showToast`, `showHUD`, `openExtensionPreferences` and `launchCommand` with `UserInitiated` run only inside an action. An item with actions needs a stable `id`: the item's own ID, never its index. Actions are `Action`, `Action.OpenInBrowser`, `Action.CopyToClipboard`, `Action.Open` and `ActionPanel.Submenu` only; a form or `Action.Push` stops the widget.
+- A widget shows at most 12 items. What a row says is decided in `widget-inbox.ts` and `widget-stats.ts`, which tests cover, and it holds only JSON, since the cache stores it.
+
 ## Code Review Rules
 
 - **Collision overwritten.** Flag an edit that settles a collision for a type other than a note, is not sent against the version loaded, or merges in the client.
@@ -58,3 +66,4 @@ Rules for the commands, views, and pure modules in `src/`. The root `AGENTS.md` 
 - **Key widened.** Flag a key edit that can send a map or permission the person did not change.
 - **Hidden or unchecked value.** Flag a form path that sends a value not on screen, or skips a check the server makes.
 - **Key exposed.** Flag an error path that can show or log the API key.
+- **Widget left loading.** Flag a widget path where `isLoading` can stay true, a toast, alert or `launchCommand` outside an action, or a server call outside `marfa.ts`.

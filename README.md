@@ -48,6 +48,7 @@ Marfa for Raycast is one of those apps. Use it as a client for the Marfa you alr
 - **Browse and search** your items. Open, edit, tag, archive, reply to, annotate, trash, or delete them.
 - **Look up** the types your server holds, and manage its API keys.
 - **Ask Raycast AI** to search, list, and capture items. Mention `@marfa`.
+- **Glance** at your Marfa from Root Search with two widgets: the items that changed most recently, and how many items you hold.
 
 The extension keeps no copy of your data, so every command needs a server it can reach.
 
@@ -100,12 +101,23 @@ Copy the key from the first line of output. Marfa shows it once. To mint the key
 | Manage Keys   | List, make, change, and revoke API keys. Needs a key that holds `keys.mint` or `keys.manage`.                                      |
 | Status        | Check your server, its contract, and your API key or your sign-in.                                                                 |
 
+## Widgets
+
+Widgets sit in a row at the top of Root Search. To add one, open **Manage Widgets** in Raycast and choose it. Raycast refreshes each widget every 15 minutes while it is hidden.
+
+| Widget         | What it shows                                                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inbox          | The 12 items that changed most recently, with their type and when they changed. Open Browse, open a bookmark's link, or copy a title. Create Item starts a new item. |
+| Instance Stats | How many items are active, archived, and in the Trash, how many types hold items, and the most used tag. Open Browse from any number.                                |
+
+Widgets read with an **API Key**. A widget cannot open your browser to sign in, so with **API Key** empty it asks you to set one. A key that can read your types is enough. When the server cannot be reached or refuses the key, the widget says so and opens the extension preferences.
+
 ## Preferences
 
 | Preference           | Required | Description                                                                             |
 | -------------------- | -------- | --------------------------------------------------------------------------------------- |
 | Server URL           | Yes      | Where your Marfa server answers.                                                        |
-| API Key              | No       | A key you made for Raycast. Leave it empty to sign in instead.                          |
+| API Key              | No       | A key you made for Raycast. Leave it empty to sign in instead. Widgets need a key.      |
 | Default Capture Type | No       | The type that Create Item starts on. The default is `core.note`.                        |
 | Default Tier         | No       | Where captures land: the library keeps what you chose to keep, the feed holds the rest. |
 | Selected Text        | No       | Create Item starts from the selected text when there is some. On by default.            |
