@@ -1,15 +1,15 @@
 # Extension source
 
-Rules for the commands, views, and pure modules in `src/`. The root `AGENTS.md` still applies, and `src/tools/AGENTS.md` adds the AI tools.
+Rules for the commands, views, widgets, and pure modules in `src/`. The root `AGENTS.md` still applies.
 
 ## The server
 
 - `marfa.ts` is the one door to the server. Every call there returns what the server answered or throws, so a view never reads an error out of a successful value. Call the server nowhere else.
-- `marfa.ts` trims a pasted API key and requires it to be visible ASCII. An empty key uses the signed-in token instead. The client validates the server URL and bearer token. Error messages must never include the key or the token.
+- An empty API Key preference uses the signed-in token instead. Error messages must never include the key or the token: they end up on screen.
 - The client checks the contract and throws `ContractMismatchError` on a mismatch. Name no contract number here.
 - The server stamps `source` from the key. Never send one.
-- Reading a trashed item by ID requires a state filter that includes `trashed`. Item Detail reads with `state=any`, so a restored item shows as restored and only a deleted one answers `404 item_not_found`, which closes the detail (`detail-read.ts`). The Delete Permanently check reads with `state=trashed`, so an item no longer in the Trash is refused.
-- A failure that stops everything (another contract, an unusable URL or key, a redirect or a server that is not Marfa, an unreachable server, a refused key) replaces the view with what to change and a way to the preferences. Anything else is a toast. `failure.ts` sorts them.
+- Reading a trashed item by ID requires a state filter that includes `trashed`. Item Detail reads with `state=any`, so only a deleted item answers `404 item_not_found`, which closes the detail. The Delete Permanently check reads with `state=trashed`, so an item no longer in the Trash is refused.
+- A failure that stops everything (`SETUP_KINDS` in `failure.ts`) replaces the view with what to change and a way to the preferences. Anything else is a toast.
 - A refusal names the missing permission. Never hide an action because the key might lack it.
 
 ## Edits
@@ -22,40 +22,48 @@ Rules for the commands, views, and pure modules in `src/`. The root `AGENTS.md` 
 ## Deleting
 
 - Delete Permanently checks that the item is still visible in the Trash at the version the person saw. It sends that version with the purge so the server can reject a later edit.
-- Empty Trash counts with a dry run and confirms that count. Just before purging it counts again and starts only when the same items are there (`sameIds`). The purge names the confirmed IDs as `expected_ids`, with `max_items` equal to their count: the server takes only items both listed and in the Trash when the job is queued, so an item trashed after the confirmation is never deleted. The server does not refuse a changed Trash; it takes fewer items, so the job's `matched` below the confirmed count is reported to the person (`describeJob`), as a Trash that changed with nothing deleted when it is zero.
+- Empty Trash deletes only what the person confirmed.
+  - It counts with a dry run and confirms that count, then counts again just before purging and starts only when the same items are there.
+  - The purge names the confirmed IDs as `expected_ids`, with `max_items` equal to their count, so an item trashed after the confirmation is never deleted.
+  - The server does not refuse a changed Trash; it takes fewer items. When the job's `matched` is below the confirmed count, tell the person (`describeJob`).
 
 ## Notes and types
 
 - A plain `core.note` is named by its first line as it reads, without Markdown (`noteTitle` in `notes.ts`), as Memos WithMarfa names it. Never name a plain note by its stored `title`, and capture writes its `body` alone.
-- Behavior follows the registry, walked through `parent`, so a type beneath `core.note` uses the note editor. Its title follows the resolved `title_field` when present, then the first line of its body. `GET /types` answers each type as declared; `schema-fields.ts` resolves fields root first, a subtype's field replacing its ancestor's whole.
+- Behavior follows the registry, walked through `parent`, so a type beneath `core.note` uses the note editor. Its title follows the resolved `title_field` when present, then the first line of its body. `GET /types` answers each type as declared, without inherited fields; `schema-fields.ts` resolves them, a subtype's field replacing its ancestor's whole.
 - Name a type identifier only for the note, the clipboard's choices, icons, `core.event`'s zone rules, and what Reply and Annotate write.
 
 ## The capture form
 
-- Build the form from the type's schema, never from a list of types (`capture-plan.ts`, `capture-values.ts`, `capture-form.ts`). A field kind this build does not know falls back to JSON.
+- Build the form from the type's schema, never from a list of types. A field kind this build does not know falls back to JSON.
 - Send nothing that is not on screen. A hidden field that holds a value opens Show More Fields, and a required field is never hidden.
 - The form refuses what the server would, all at once and keyed by field. A refusal the server still sends is read from `details.errors` and marked on its field.
 - Send a body untrimmed, since an indented first line is a code block. Trim other text.
 - A type holds a file when it declares both `blob_ref` and `mime_type`, inherited or not. A thumbnail is a data URI the item carries, not a blob: a PNG, JPEG, or WebP image of at most 16 KB.
 - A rule a schema states only in prose lives in one table per rule, for `core.event` alone.
 - Additional Properties refuses a key that names an item field or a field the type declares. A value becomes a number only when it reads back the same, so `01234` stays text.
-- Create Item starts from the selected text, when the Selected Text preference is on (the default), and blank otherwise (`capture-source.ts`, with `selectionSnapshot` in `clipboard.ts`). The clipboard never starts a form by itself: Fill from Clipboard reads it when the person asks, and Insert Clipboard Text adds its text to the body. A selection carries text alone, so it starts a note or a bookmark even while a file is copied. A saved draft replaces the selection. Nothing is saved until the person submits the form.
-- A stored image is drawn from a file, never a data URI: `use-image.ts` fetches it into `previews/` under `environment.supportPath`, named by its hash (`image-file.ts`), and the markdown names that file (`image-preview.ts`). A photo inlined as a data URI stalls Raycast's window. A list fetches only the selected row's picture.
-- Copied HTML becomes Markdown (`clipboard.ts`, with turndown). HTML with no formatting element is taken as plain text, since Markdown would escape every `*` and `_`.
+- Create Item starts from the selected text when the Selected Text preference is on, and blank otherwise. A saved draft replaces the selection.
+- The clipboard never starts a form by itself: it is read only when the person asks, through Fill from Clipboard or Insert Clipboard Text. Nothing is saved until the person submits the form.
+- A selection carries text alone, so it starts a note or a bookmark even while a file is copied.
+- A stored image is drawn from a file, never a data URI: a photo inlined as a data URI stalls Raycast's window. `use-image.ts` fetches it into `environment.supportPath`, named by its hash. A list fetches only the selected row's picture.
+- Copied HTML becomes Markdown. HTML with no formatting element is taken as plain text, since Markdown would escape every `*` and `_`.
 
 ## Keys
 
 - Manage Keys works only with a key that holds `keys.mint` or `keys.manage`. The server decides what each reaches: `keys.mint` the keys within its own reach, `keys.manage` every key, narrowing only. Never hide an action on a guess about that.
-- An edit sends only the fields that changed (`changedKeyFields`), because the server refuses a write naming a reach the writer lacks. A map is sent only when its text changed, and a map the lines cannot show exactly is read-only (`mapIsEditable`), so the form never widens or narrows a key. A key's source never changes. A key that holds `connectors.host` shows its permissions and never sends them: naming that permission on an update is refused, and leaving it out of the list would take it away.
+- An edit sends only the fields that changed (`changedKeyFields`), because the server refuses a write naming a reach the writer lacks. A map the form's lines cannot show exactly is read-only (`mapIsEditable`), so the form never widens or narrows a key. A key's source never changes.
+- A key that holds `connectors.host` shows its permissions and never sends them: naming that permission on an update is refused, and leaving it out of the list would take it away.
 - Show a new key once, and warn before revoking the key Raycast uses.
 
 ## Widgets
 
-- A widget runs in the background (`LaunchType.Background`) and loads through `useCachedPromise`, so the last card shows at once. Raycast times a run out after 30 seconds, so `isLoading` must turn false on every path: pass the hook's through, and give `onError` a no-op, because the hook's default toast throws in a widget.
-- The server is reached only through `marfa.ts`, from `widget-data.ts`. A widget reads with the pasted API Key, because a background run cannot open the sign-in, and `requireApiKey` says so when there is none. The Raycast key's permissions do not include `instance.read`, so a widget never calls an endpoint that needs it. Instance Stats uses `GET /items/stats` and `GET /overview`, which need only a key that reaches a type.
-- A failure fills the card with `Widget.EmptyState` from `describeFailure`, keeps the template, and offers Open Extension Preferences first. A card shows no items beside a failure, so a refused key never leaves a stale list that looks current.
-- `showToast`, `showHUD`, `openExtensionPreferences` and `launchCommand` with `UserInitiated` run only inside an action. An item with actions needs a stable `id`: the item's own ID, never its index. Actions are `Action`, `Action.OpenInBrowser`, `Action.CopyToClipboard`, `Action.Open` and `ActionPanel.Submenu` only; a form or `Action.Push` stops the widget.
-- A widget shows at most 12 items. What a row says is decided in `widget-inbox.ts` and `widget-stats.ts`, which tests cover, and it holds only JSON, since the cache stores it.
+- A widget runs in the background and loads through `useCachedPromise`, so the last card shows at once. Raycast times a run out after 30 seconds, so `isLoading` must turn false on every path: pass the hook's through, and give `onError` a no-op, because the hook's default toast throws in a widget.
+- A widget reads with the pasted API Key, because a background run cannot open the sign-in. Load its data in `widget-data.ts`, which checks for the key first.
+- The Raycast key's permissions do not include `instance.read`, so a widget never calls an endpoint that needs it.
+- A failure fills the card with `Widget.EmptyState`, keeps the template, and offers Open Extension Preferences first. A card shows no items beside a failure, so a refused key never leaves a stale list that looks current.
+- `showToast`, `showHUD`, `openExtensionPreferences` and `launchCommand` with `UserInitiated` run only inside an action.
+- An item with actions needs a stable `id`: the item's own ID, never its index. Actions are `Action`, `Action.OpenInBrowser`, `Action.CopyToClipboard`, `Action.Open` and `ActionPanel.Submenu` only; a form or `Action.Push` stops the widget.
+- A widget shows at most 12 items. Decide what a row says in `widget-inbox.ts` and `widget-stats.ts`, which tests cover, and keep it plain JSON, since the cache stores it.
 
 ## Code Review Rules
 
