@@ -2,6 +2,7 @@ import { getPreferenceValues } from '@raycast/api';
 import { createClient, type components, type MarfaClient } from '@withmarfa/client';
 import { pastedApiKey, signedInToken } from './auth/session-credential';
 import { describeFailure, MarfaRequestError, SetupError } from './failure';
+import { follow, newest, oncePerItem } from './pages';
 import { countTrashBody, editRequest, emptyTrashBody } from './requests';
 
 export type Item = components['schemas']['Item'];
@@ -120,6 +121,22 @@ export async function listItems(options: {
   return { entries: rows(page).map(asEntry), cursor: page.next_cursor ?? null };
 }
 
+export async function latestItems(options: {
+  type?: string;
+  state: StateFilter;
+  tier?: TierFilter;
+  limit: number;
+}): Promise<Entry[]> {
+  return follow<Entry>(
+    options.limit,
+    async (cursor, limit) => {
+      const page = await listItems({ ...options, cursor, limit });
+      return { data: page.entries, next_cursor: page.cursor };
+    },
+    rows,
+  );
+}
+
 export async function searchItems(options: {
   query: string;
   type?: string;
@@ -128,21 +145,27 @@ export async function searchItems(options: {
   tier?: TierFilter;
   limit?: number;
 }): Promise<Entry[]> {
-  const page = await answer(
-    marfa().GET('/search', {
-      params: {
-        query: {
-          q: options.query,
-          type: options.type,
-          filter: options.filter,
-          state: options.state,
-          tier: options.tier ?? 'all',
-          limit: options.limit ?? 50,
-        },
-      },
-    }),
+  const found = await follow(
+    options.limit ?? 50,
+    (cursor, limit) =>
+      answer(
+        marfa().GET('/search', {
+          params: {
+            query: {
+              q: options.query,
+              type: options.type,
+              filter: options.filter,
+              state: options.state,
+              tier: options.tier ?? 'all',
+              limit,
+              cursor,
+            },
+          },
+        }),
+      ),
+    rows,
   );
-  return rows(page).map(asEntry);
+  return oncePerItem(found.map(asEntry));
 }
 
 export async function getItem(id: string, state?: 'trashed' | 'any'): Promise<Entry> {
@@ -256,14 +279,22 @@ export async function bulkJob(id: string): Promise<BulkJob> {
 
 export type Edge = components['schemas']['Edge'];
 
+// An item's relations past this many are left out.
+const MOST_EDGES = 100;
+
 export async function listEdges(id: string): Promise<{ outbound: Edge[]; inbound: Edge[] }> {
+  const read = (direction: '/items/{id}/edges' | '/items/{id}/backrefs') =>
+    follow<Edge>(
+      MOST_EDGES,
+      (cursor, limit) =>
+        answer(marfa().GET(direction, { params: { path: { id }, query: { limit, cursor } } })),
+      rows,
+    );
   const [outbound, inbound] = await Promise.all([
-    answer(marfa().GET('/items/{id}/edges', { params: { path: { id }, query: { limit: 100 } } })),
-    answer(
-      marfa().GET('/items/{id}/backrefs', { params: { path: { id }, query: { limit: 100 } } }),
-    ),
+    read('/items/{id}/edges'),
+    read('/items/{id}/backrefs'),
   ]);
-  return { outbound: rows(outbound), inbound: rows(inbound) };
+  return { outbound, inbound };
 }
 
 export async function createEdge(edge: {
@@ -295,9 +326,16 @@ export type ItemVersion = {
   created_at: string;
 };
 
+/** The newest of an item's versions, as Show Versions draws the whole text of each. */
 export async function listVersions(id: string): Promise<ItemVersion[]> {
-  const page = await answer(marfa().GET('/items/{id}/versions', { params: { path: { id } } }));
-  return rows(page as { data?: ItemVersion[] });
+  return newest<ItemVersion>(
+    50,
+    (cursor) =>
+      answer(
+        marfa().GET('/items/{id}/versions', { params: { path: { id }, query: { cursor } } }),
+      ) as Promise<{ data?: ItemVersion[]; next_cursor?: string | null }>,
+    rows,
+  );
 }
 
 export async function downloadBlob(hash: string): Promise<ArrayBuffer> {

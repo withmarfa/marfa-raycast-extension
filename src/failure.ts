@@ -171,6 +171,17 @@ function requiredScope(error: unknown): string | undefined {
   return typeof details?.required_scope === 'string' ? details.required_scope : undefined;
 }
 
+// `path` is a JSON pointer into what was sent, or the bare name of a query parameter (Marfa 0.0.167).
+// A property is named by its own field, whatever inside it was wrong.
+export function faultField(path: unknown): string {
+  if (typeof path !== 'string') return '';
+  const parts = path
+    .split('/')
+    .filter(Boolean)
+    .map((part) => part.replaceAll('~1', '/').replaceAll('~0', '~'));
+  return (parts[0] === 'properties' ? (parts[1] ?? parts[0]) : parts[0]) ?? '';
+}
+
 export function refusedFields(error: unknown): Record<string, string> | undefined {
   if (!(error instanceof MarfaRequestError)) return undefined;
   const envelope = (error.body as { error?: { details?: { errors?: unknown } } } | undefined)
@@ -179,18 +190,9 @@ export function refusedFields(error: unknown): Record<string, string> | undefine
   if (!Array.isArray(errors)) return undefined;
   const fields: Record<string, string> = {};
   for (const entry of errors) {
-    // The item doors name `field`; others name `path`, such as `sources.0`.
-    const {
-      field: named,
-      path,
-      message,
-    } = (entry ?? {}) as {
-      field?: unknown;
-      path?: unknown;
-      message?: unknown;
-    };
-    const field = typeof named === 'string' ? named : path;
-    if (typeof field === 'string' && typeof message === 'string' && !(field in fields)) {
+    const { path, message } = (entry ?? {}) as { path?: unknown; message?: unknown };
+    const field = faultField(path);
+    if (field && typeof message === 'string' && !(field in fields)) {
       fields[field] = message;
     }
   }
