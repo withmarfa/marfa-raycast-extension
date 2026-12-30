@@ -171,8 +171,8 @@ function requiredScope(error: unknown): string | undefined {
   return typeof details?.required_scope === 'string' ? details.required_scope : undefined;
 }
 
-// `path` is a JSON pointer into what was sent, or the bare name of a query parameter. A property is
-// named by its own field, whatever inside it was wrong.
+// `path` is a JSON pointer into what was sent, or the bare name of a query parameter (Marfa 0.0.167).
+// A property is named by its own field, whatever inside it was wrong.
 export function faultField(path: unknown): string {
   if (typeof path !== 'string') return '';
   const parts = path
