@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { follow, type PageOf } from '../src/pages';
+import { follow, newest, oncePerItem, type PageOf } from '../src/pages';
 
 function server(pages: PageOf<number>[]) {
   const asked: [string | undefined, number][] = [];
@@ -33,5 +33,24 @@ describe('following a list', () => {
     const { asked, read } = server([{ data: [1, 2, 3], next_cursor: 'a' }]);
     expect(await follow(2, read, rows)).toEqual([1, 2]);
     expect(asked).toHaveLength(1);
+  });
+});
+
+describe('the newest of a list that reads oldest first', () => {
+  it('reads to the end and keeps the last rows', async () => {
+    const { asked, read } = server([
+      { data: [1, 2, 3], next_cursor: 'a' },
+      { data: [], next_cursor: 'b' },
+      { data: [4], next_cursor: null },
+    ]);
+    expect(await newest(2, (cursor) => read(cursor, 0), rows)).toEqual([3, 4]);
+    expect(asked).toHaveLength(3);
+  });
+});
+
+describe('search results', () => {
+  it('hold an item once, where it came first', () => {
+    const found = ['a', 'b', 'a'].map((id, at) => ({ item: { id }, at }));
+    expect(oncePerItem(found).map(({ at }) => at)).toEqual([0, 1]);
   });
 });

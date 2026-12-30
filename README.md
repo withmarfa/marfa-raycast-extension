@@ -6,7 +6,7 @@ Capture to your own Marfa, and browse everything your apps keep there, from Rayc
 
 This extension isn't in the Raycast Store yet. Marfa changes often, and the extension changes with it. Once Marfa reaches version 0.1 and is stable, the extension will be submitted to the store. Until then, install it from source.
 
-You need Raycast on a Mac, [Node.js](https://nodejs.org) 22.22.2 or later, and Git.
+You need Raycast on a Mac, [Node.js](https://nodejs.org) 26 or later, and Git.
 
 1. Clone the repository, and open it:
 

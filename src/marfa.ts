@@ -2,7 +2,7 @@ import { getPreferenceValues } from '@raycast/api';
 import { createClient, type components, type MarfaClient } from '@withmarfa/client';
 import { pastedApiKey, signedInToken } from './auth/session-credential';
 import { describeFailure, MarfaRequestError, SetupError } from './failure';
-import { follow } from './pages';
+import { follow, newest, oncePerItem } from './pages';
 import { countTrashBody, editRequest, emptyTrashBody } from './requests';
 
 export type Item = components['schemas']['Item'];
@@ -165,7 +165,7 @@ export async function searchItems(options: {
       ),
     rows,
   );
-  return found.map(asEntry);
+  return oncePerItem(found.map(asEntry));
 }
 
 export async function getItem(id: string, state?: 'trashed' | 'any'): Promise<Entry> {
@@ -326,9 +326,10 @@ export type ItemVersion = {
   created_at: string;
 };
 
+/** The newest of an item's versions, as Show Versions draws the whole text of each. */
 export async function listVersions(id: string): Promise<ItemVersion[]> {
-  return follow<ItemVersion>(
-    Infinity,
+  return newest<ItemVersion>(
+    50,
     (cursor) =>
       answer(
         marfa().GET('/items/{id}/versions', { params: { path: { id }, query: { cursor } } }),
