@@ -406,12 +406,12 @@ describe('a refused key write, at the edges', () => {
     new MarfaRequestError(status, { error: { code: 'x', message: 'refused', details } });
 
   it('reads the field a validation refusal names by its path', () => {
-    expect(keyRefusal(body(400, { errors: [{ path: '/sources/0', message: 'Too long' }] }))).toEqual(
-      {
-        field: 'sources',
-        message: 'Too long',
-      },
-    );
+    expect(
+      keyRefusal(body(400, { errors: [{ path: '/sources/0', message: 'Too long' }] })),
+    ).toEqual({
+      field: 'sources',
+      message: 'Too long',
+    });
     expect(
       keyRefusal(body(400, { errors: [{ path: '/source', message: 'Too long' }] }))?.field,
     ).toBe('source');

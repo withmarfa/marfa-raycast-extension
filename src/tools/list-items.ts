@@ -1,7 +1,7 @@
 import { ensureSignedIn } from '../auth/ensure-signed-in';
 import { buildRegistry } from '../display';
 import { describeFailure } from '../failure';
-import { listItems, listTypes } from '../marfa';
+import { latestItems, listTypes } from '../marfa';
 
 type Input = {
   /**
@@ -20,9 +20,9 @@ type Input = {
 export default async function tool(input: Input) {
   try {
     await ensureSignedIn();
-    const [types, page] = await Promise.all([
+    const [types, entries] = await Promise.all([
       listTypes(),
-      listItems({
+      latestItems({
         type: input.type,
         state: input.state ?? 'active',
         tier: input.tier ?? 'all',
@@ -30,7 +30,7 @@ export default async function tool(input: Input) {
       }),
     ]);
     const registry = buildRegistry(types);
-    return page.entries.map(({ item, metadata }) => ({
+    return entries.map(({ item, metadata }) => ({
       id: item.id,
       type: item.type,
       kind: registry.label(item.type),

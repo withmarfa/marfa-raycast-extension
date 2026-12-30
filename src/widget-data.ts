@@ -3,7 +3,7 @@ import { typeIcon } from './appearance';
 import { pastedApiKey } from './auth/session-credential';
 import { buildRegistry } from './display';
 import { SetupError } from './failure';
-import { getOverview, itemCounts, listItems, listTypes } from './marfa';
+import { getOverview, itemCounts, latestItems, listTypes } from './marfa';
 import { INBOX_LIMIT, inboxItems, type InboxItem } from './widget-inbox';
 import { statRows, type StatRow } from './widget-stats';
 
@@ -18,12 +18,12 @@ function requireApiKey(): void {
 
 export async function loadInbox(): Promise<InboxRow[]> {
   requireApiKey();
-  const [types, page] = await Promise.all([
+  const [types, entries] = await Promise.all([
     listTypes(),
-    listItems({ state: 'active', limit: INBOX_LIMIT }),
+    latestItems({ state: 'active', limit: INBOX_LIMIT }),
   ]);
   const registry = buildRegistry(types);
-  return inboxItems(page.entries, registry).map((row) => ({
+  return inboxItems(entries, registry).map((row) => ({
     ...row,
     icon: typeIcon(registry, row.typeId),
   }));

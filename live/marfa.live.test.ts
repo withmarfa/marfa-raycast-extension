@@ -251,6 +251,18 @@ describe('edits', () => {
   });
 });
 
+describe('a page that ends early', () => {
+  it('is read past, so a list still answers as many as were asked for', async () => {
+    const word = `bulky${stamp}`;
+    const body = `${word}\n\n${'lorem ipsum dolor sit amet '.repeat(33_000)}`;
+    for (let n = 0; n < 6; n++) await note(body);
+    const page = await marfa.listItems({ state: 'active', limit: 6 });
+    expect(page.entries.length).toBeLessThan(6);
+    expect(await marfa.latestItems({ state: 'active', limit: 6 })).toHaveLength(6);
+    expect(await marfa.searchItems({ query: word, state: 'active', limit: 6 })).toHaveLength(6);
+  });
+});
+
 describe('tags', () => {
   it('adds and removes a tag', async () => {
     const created = await note(`tagging ${stamp}`, ['one']);
