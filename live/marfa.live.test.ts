@@ -247,7 +247,7 @@ describe('edits', () => {
     );
     const described = describeFailure(error);
     expect(described.kind).toBe('refused');
-    expect(refusedFields(error)).toBeDefined();
+    expect(refusedFields(error)).toHaveProperty('title');
   });
 });
 

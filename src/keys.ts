@@ -1,4 +1,4 @@
-import { MarfaRequestError } from './failure';
+import { faultField, MarfaRequestError } from './failure';
 import type { ApiKey } from './marfa';
 
 export type Permission = NonNullable<ApiKey['permissions']>[number];
@@ -329,15 +329,11 @@ export function keyRefusal(
     return { message: error.message };
   }
   if (error.status === 400 && Array.isArray(details.errors)) {
-    for (const entry of details.errors as {
-      path?: unknown;
-      field?: unknown;
-      message?: unknown;
-    }[]) {
-      const at = String(entry.path ?? entry.field ?? '');
+    for (const entry of details.errors as { path?: unknown; message?: unknown }[]) {
+      const at = faultField(entry.path);
       const message = typeof entry.message === 'string' ? entry.message : error.message;
       if (at === 'source') return { field: 'source', message };
-      if (at.startsWith('sources')) return { field: 'sources', message };
+      if (at === 'sources') return { field: 'sources', message };
     }
   }
   if (error.status === 400 && /source/i.test(error.message))

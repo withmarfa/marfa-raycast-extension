@@ -124,8 +124,11 @@ describe('a failure is sorted by what the person can do about it', () => {
         message: 'Invalid properties',
         details: {
           errors: [
-            { field: 'title', message: 'Invalid input: expected string, received undefined' },
-            { field: 'priority', message: 'Invalid option' },
+            {
+              path: '/properties/title',
+              message: 'Invalid input: expected string, received undefined',
+            },
+            { path: '/properties/priority/0', message: 'Invalid option' },
           ],
         },
       },
