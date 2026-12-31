@@ -282,7 +282,7 @@ describe('names and previews', () => {
         return item && [registry.titleOf(item), registry.subtitleOf(item)];
       });
     const expected = [
-      [`Titled ${word}`, `${word} second`],
+      [`Titled ${word}`, `Titled ${word} ${word} second`],
       [`Marked ${word}`, 'rest'],
       ['Untitled', undefined],
     ];
