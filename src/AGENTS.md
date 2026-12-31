@@ -30,7 +30,7 @@ Rules for the commands, views, widgets, and pure modules in `src/`. The root `AG
 ## Notes and types
 
 - The server names and previews every item. A read that feeds either asks for `display` in `include`; `name` is `null` where nothing names the item, shown as "Untitled", and `preview` is `null` where there is no line to show. Keep no naming or preview rule here.
-- A write's answer and a version carry no `display`. Name neither: use a name already read, read the item again, or use words that need none.
+- A write's answer and a version carry no `display`. After a write, use a name already read, read the item again, or use words that need none. A version is headed by its own stored title field, or by nothing, never by the item's current name.
 - Capture writes a plain note's `body` alone.
 - Behavior follows the registry, walked through `parent`, so a type beneath `core.note` uses the note editor. `GET /types` answers each type as declared, without inherited fields; `schema-fields.ts` resolves them, a subtype's field replacing its ancestor's whole.
 - Name a type identifier only for the note, the clipboard's choices, icons, `core.event`'s zone rules, and what Reply and Annotate write.
