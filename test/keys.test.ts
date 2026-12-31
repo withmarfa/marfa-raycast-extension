@@ -4,7 +4,9 @@ import {
   belongsToSignIn,
   type Caller,
   canManageKeys,
+  cannotManageWords,
   changedKeyFields,
+  claimedSourcesInfo,
   formatMap,
   isOwnKey,
   isReservedSource,
@@ -525,5 +527,25 @@ describe('a sign-in in place of a key', () => {
   it('sends for a pasted key only what the form holds', () => {
     expect(keyRequest(asKey(FULL), form, {})).toEqual(form);
     expect(belongsToSignIn(asKey(FULL))).toBe(false);
+  });
+});
+
+describe('what a caller is told', () => {
+  const signedIn = (...permissions: NonNullable<KeyReach['permissions']>) =>
+    asSignIn({ permissions });
+
+  it('names the key where one is pasted, and the sign-in where none is', () => {
+    expect(cannotManageWords(asKey(key())).title).toBe('This key cannot manage keys');
+    const { title, description } = cannotManageWords(signedIn());
+    expect(title).toBe('Your sign-in can’t manage keys');
+    expect(description).not.toContain('this key');
+  });
+
+  it('says what a claimed source needs unless the sign-in has both permissions', () => {
+    const needs = 'your sign-in needs both';
+    expect(claimedSourcesInfo(signedIn('keys.mint', 'keys.manage'))).not.toContain(needs);
+    expect(claimedSourcesInfo(signedIn('keys.mint'))).toContain(needs);
+    expect(claimedSourcesInfo(asSignIn())).toContain(needs);
+    expect(claimedSourcesInfo(asKey(key()))).toContain('those it claims');
   });
 });
