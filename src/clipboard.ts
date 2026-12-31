@@ -115,7 +115,7 @@ function tableRows(table: Element): string[][] {
           Array.from(child.children)
             .filter((cell) => cell.nodeName === 'TD' || cell.nodeName === 'TH')
             .map((cell) =>
-              (cell.textContent ?? '').replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|'),
+              (cell.textContent ?? '').replace(/\s+/g, ' ').trim().replace(/[\\|]/g, '\\$&'),
             ),
         );
       } else {
