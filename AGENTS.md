@@ -67,6 +67,7 @@ npm run build       # ray build -o ./dist
 
 - `build` is the one required check. On a pull request that changes only root instruction files, docs, or GitHub templates, it passes with its steps skipped (`scripts/ci-changes.sh`). Never add `paths` to the pull request trigger instead: the check would stay pending and block the merge.
 - A run that Dependabot starts on a pull request is held: its jobs are skipped, so no `build` check is reported and the required one blocks the merge. To run it, use `gh pr ready --undo <n> && gh pr ready <n>`, or push to the branch. Rerunning a held run keeps it held, and closing the pull request drops the update. A new job that a pull request can start needs the same condition.
+- CodeQL runs on ready pull requests and is not a required check: wait for it to finish green before merging a code change.
 
 ## Comments
 
