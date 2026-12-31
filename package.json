@@ -93,7 +93,7 @@
       "description": "Where your Marfa server answers",
       "type": "textfield",
       "required": true,
-      "placeholder": "http://127.0.0.1:8602"
+      "placeholder": "http://localhost:8600"
     },
     {
       "name": "apiKey",

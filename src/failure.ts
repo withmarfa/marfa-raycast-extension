@@ -137,7 +137,8 @@ function describeRefusal(error: MarfaRequestError): Failure {
     return {
       kind: 'unauthorized',
       title: 'The server refused the API key',
-      message: 'Check the API Key in the extension preferences, or mint a new key for Raycast.',
+      message:
+        'Check the API Key in the extension preferences, or mint a new key for Raycast. If you signed in instead, open Status and choose Review What Marfa Shares.',
     };
   }
   if (error.status === 403) {

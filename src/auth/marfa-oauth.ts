@@ -36,8 +36,15 @@ export async function requestConsentOnNextLaunch(): Promise<void> {
   await askForConsentNextTime(issuer(), raycast);
 }
 
-export async function authorize(): Promise<string> {
-  const token = await signIn(issuer(), raycast);
-  rememberSignedIn(token);
-  return token;
+let signingIn: Promise<void> | undefined;
+
+// Shared, because Raycast 2.18.1 runs a command in React's strict mode unless it is a store build, and
+// that starts it twice.
+export function authorize(): Promise<void> {
+  signingIn ??= signIn(issuer(), raycast)
+    .then(rememberSignedIn)
+    .finally(() => {
+      signingIn = undefined;
+    });
+  return signingIn;
 }
