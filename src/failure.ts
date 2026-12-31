@@ -106,7 +106,8 @@ export function describeFailure(error: unknown): Failure {
     };
   }
   if (error instanceof SignInInterruptedError) {
-    if (error.status === undefined) return UNREACHABLE;
+    // With a cause, Marfa's own answer may have begun and then broken off.
+    if (error.status === undefined || error.cause !== undefined) return UNREACHABLE;
     return {
       ...UNREACHABLE,
       message: `Something in front of the server answered ${String(error.status)} in its place. Check your network connection, then try again.`,

@@ -79,6 +79,8 @@ describe('a failure is sorted by what the person can do about it', () => {
     const portal = describeFailure(new SignInInterruptedError(undefined, 511));
     expect(portal.kind).toBe('unreachable');
     expect(portal.message).toContain('511');
+    const brokenOff = describeFailure(new SignInInterruptedError(new Error('terminated'), 200));
+    expect(brokenOff.message).not.toContain('200');
     const refused = describeFailure(new SignInRefusedError(429, 'rate_limited', 'server text'));
     expect(refused.kind).toBe('refused');
     expect(refused.message).toContain('429 rate_limited');
