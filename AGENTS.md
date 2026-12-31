@@ -48,8 +48,8 @@ npm run build       # ray build -o ./dist
 - `vitest.config.mts` pins a time zone with an offset and a locale, so a date that assumes UTC fails here.
 - After a change to `src/marfa.ts` or a client upgrade, run `npm run test:live` against a disposable Marfa server from the release that matches the client pin. The suite empties that server's Trash.
   1. Extract the release archive and start `marfa-server` with its own database, blob directory, private socket, port, and secrets. The server repository's `scripts/release/prove-reading.sh` shows the environment for an isolated process.
-  2. With the matching `marfa --socket <socket>`, run `setup claim`, then `keys create` twice: the Raycast key below, and an admin key with `keys.mint`, `keys.manage`, and `*=read` on types.
-  3. Set `MARFA_LIVE_URL`, `MARFA_LIVE_KEY` (the Raycast key), and `MARFA_LIVE_ADMIN_KEY`.
+  2. With the matching `marfa --socket <socket>`, run `setup claim`, then `keys create` twice: the Raycast key below, and an admin key, with the source `admin`, that holds `keys.mint`, `keys.manage`, `grants.manage`, and `*=read` on types.
+  3. Set `MARFA_LIVE_URL` (the address the server names, such as `http://localhost:<port>`), `MARFA_LIVE_KEY` (the Raycast key), `MARFA_LIVE_ADMIN_KEY`, and the owner's `MARFA_LIVE_USERNAME` and `MARFA_LIVE_PASSWORD`. The sign-in tests register several apps, and the server takes ten a minute, so wait a minute between runs.
 - A key for Raycast needs a source of its own, which no other key may share. Content work needs write on types, tags, and edges; Delete Permanently and Empty Trash need `items.purge`:
 
   ```sh

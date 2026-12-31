@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { MarfaRequestError } from '../src/failure';
 import {
+  type Caller,
   canManageKeys,
+  cannotManageWords,
   changedKeyFields,
+  claimedSourcesInfo,
   formatMap,
+  isOwnKey,
   isReservedSource,
+  type KeyReach,
+  keyOwnerWords,
   keyRefusal,
+  keyRequest,
+  keysScreen,
   mapIsEditable,
   reachFromForm,
   keySummary,
@@ -16,7 +24,9 @@ import {
   hostPermissionsAreFixed,
   permissionsForEdit,
   permissionsForWrite,
+  offeredPermissions,
   presetReach,
+  presets,
 } from '../src/keys';
 import type { ApiKey } from '../src/marfa';
 
@@ -64,6 +74,9 @@ const FULL = key({
   profile_permissions: { '*': 'write' },
 });
 
+const asKey = (apiKey: ApiKey): Caller => ({ kind: 'key', apiKey });
+const asSignIn = (reach?: KeyReach): Caller => ({ kind: 'sign-in', reach });
+
 describe('who may manage keys', () => {
   it('a key holding keys.mint or keys.manage', () => {
     expect(canManageKeys(FULL)).toBe(true);
@@ -77,7 +90,7 @@ describe('who may manage keys', () => {
 
 describe('the presets', () => {
   it('everything names no map, so the new key copies its creator', () => {
-    expect(presetReach('everything', FULL)).toEqual({});
+    expect(presetReach('everything', asKey(FULL))).toEqual({});
   });
 
   it('content copies the creator’s item, tag and edge maps, with no permission and no claim', () => {
@@ -88,7 +101,7 @@ describe('the presets', () => {
       profile_permissions: { email: 'read' },
       permissions: ['keys.mint'],
     });
-    expect(presetReach('content-write', narrow)).toEqual({
+    expect(presetReach('content-write', asKey(narrow))).toEqual({
       permissions: [],
       sources: [],
       type_permissions: { 'core.note': 'write', 'core.task': 'read', 'app.secret': 'none' },
@@ -98,7 +111,7 @@ describe('the presets', () => {
   });
 
   it('read only narrows every write to read and keeps a denial', () => {
-    expect(presetReach('content-read', FULL)).toEqual({
+    expect(presetReach('content-read', asKey(FULL))).toEqual({
       permissions: [],
       sources: [],
       type_permissions: { '*': 'read' },
@@ -113,8 +126,8 @@ describe('the presets', () => {
   });
 
   it('from a key holding no map, content reaches nothing', () => {
-    expect(presetReach('content-write', key()).type_permissions).toEqual({});
-    expect(presetReach('content-read', key()).edge_permissions).toEqual({});
+    expect(presetReach('content-write', asKey(key())).type_permissions).toEqual({});
+    expect(presetReach('content-read', asKey(key())).edge_permissions).toEqual({});
   });
 });
 
@@ -250,6 +263,8 @@ describe('a key in a row', () => {
 });
 
 describe('a refused key write', () => {
+  const pasted = asKey(key());
+
   const refusal = (status: number, message: string, details: object) =>
     new MarfaRequestError(status, {
       error: { code: status === 409 ? 'conflict' : 'forbidden', message, details },
@@ -258,6 +273,7 @@ describe('a refused key write', () => {
   it('names a taken source on the source field', () => {
     expect(
       keyRefusal(
+        pasted,
         refusal(409, 'Source "raycast" is already another key\'s own', { source: 'raycast' }),
       ),
     ).toEqual({
@@ -272,16 +288,22 @@ describe('a refused key write', () => {
       'This credential does not hold items.purge, so it cannot give a key a permission it does not hold itself.',
       { required_scope: 'items.purge' },
     );
-    expect(keyRefusal(purge)).toEqual({ field: 'permissions', message: purge.message });
-    expect(keyRefusal(refusal(403, 'x', { required_scope: 'keys.mint' }))).toEqual({
+    expect(keyRefusal(pasted, purge)).toEqual({ field: 'permissions', message: purge.message });
+    expect(keyRefusal(pasted, refusal(403, 'x', { required_scope: 'keys.mint' }))).toEqual({
       message: 'The API Key does not hold keys.mint, so it cannot manage keys',
     });
   });
 
   it('names a source it cannot grant, or one another key claims, on the field that holds it', () => {
     const claimed = refusal(403, 'Source "shared" is claimed by another key', { source: 'shared' });
-    expect(keyRefusal(claimed, 'shared')).toEqual({ field: 'source', message: claimed.message });
-    expect(keyRefusal(claimed, 'mine')).toEqual({ field: 'sources', message: claimed.message });
+    expect(keyRefusal(pasted, claimed, 'shared')).toEqual({
+      field: 'source',
+      message: claimed.message,
+    });
+    expect(keyRefusal(pasted, claimed, 'mine')).toEqual({
+      field: 'sources',
+      message: claimed.message,
+    });
   });
 
   it('leaves a reach the server explains in its own words', () => {
@@ -290,11 +312,16 @@ describe('a refused key write', () => {
       'This credential does not hold *:write, so it cannot give a key reach it does not hold itself.',
       { required_scope: '*:write' },
     );
-    expect(keyRefusal(reach)).toEqual({ field: 'type_permissions', message: reach.message });
+    expect(keyRefusal(pasted, reach)).toEqual({
+      field: 'type_permissions',
+      message: reach.message,
+    });
     const edge = refusal(403, 'no edges', { required_scope: 'edge.references:write' });
-    expect(keyRefusal(edge)?.field).toBe('edge_permissions');
-    expect(keyRefusal(refusal(403, 'no namespace', {}))).toEqual({ message: 'no namespace' });
-    expect(keyRefusal(new Error('x'))).toBeUndefined();
+    expect(keyRefusal(pasted, edge)?.field).toBe('edge_permissions');
+    expect(keyRefusal(pasted, refusal(403, 'no namespace', {}))).toEqual({
+      message: 'no namespace',
+    });
+    expect(keyRefusal(pasted, new Error('x'))).toBeUndefined();
   });
 });
 
@@ -407,21 +434,166 @@ describe('a refused key write, at the edges', () => {
 
   it('reads the field a validation refusal names by its path', () => {
     expect(
-      keyRefusal(body(400, { errors: [{ path: '/sources/0', message: 'Too long' }] })),
+      keyRefusal(
+        asKey(key()),
+        body(400, { errors: [{ path: '/sources/0', message: 'Too long' }] }),
+      ),
     ).toEqual({
       field: 'sources',
       message: 'Too long',
     });
     expect(
-      keyRefusal(body(400, { errors: [{ path: '/source', message: 'Too long' }] }))?.field,
+      keyRefusal(asKey(key()), body(400, { errors: [{ path: '/source', message: 'Too long' }] }))
+        ?.field,
     ).toBe('source');
   });
 
   it('answers nothing for what it does not know, and reads a scope only on a 403', () => {
-    expect(keyRefusal(body(409, {}))).toBeUndefined();
-    expect(keyRefusal(body(400, { required_scope: 'items.purge' }))).toBeUndefined();
-    expect(keyRefusal(body(403, { required_scope: 'items.purge', source: 'x' }))?.field).toBe(
-      'permissions',
+    expect(keyRefusal(asKey(key()), body(409, {}))).toBeUndefined();
+    expect(keyRefusal(asKey(key()), body(400, { required_scope: 'items.purge' }))).toBeUndefined();
+    expect(
+      keyRefusal(asKey(key()), body(403, { required_scope: 'items.purge', source: 'x' }))?.field,
+    ).toBe('permissions');
+  });
+});
+
+describe('a sign-in in place of a key', () => {
+  const HELD: KeyReach = {
+    type_permissions: { '*': 'write', 'system.*': 'none', 'app.*': 'none' },
+    metadata_permissions: { '*': 'write', types: 'read' },
+    edge_permissions: { '*': 'write' },
+    extension_permissions: {},
+    profile_permissions: { email: 'read' },
+    permissions: ['items.purge', 'keys.mint', 'keys.manage'],
+  };
+  const holding = (...permissions: NonNullable<KeyReach['permissions']>) =>
+    asSignIn({ ...HELD, permissions });
+  const form = { label: 'n8n', source: 'n8n', default_tier: 'library' as const };
+  const refused = (scope: string) =>
+    new MarfaRequestError(403, {
+      error: { code: 'forbidden', message: 'refused', details: { required_scope: scope } },
+    });
+
+  it('lists keys with either permission, and asks the server when the grant is unknown', () => {
+    expect(keysScreen(holding('keys.mint'))).toBe('list');
+    expect(keysScreen(holding('keys.manage'))).toBe('list');
+    expect(keysScreen(holding('items.purge'))).toBe('cannot-manage');
+    expect(keysScreen(asSignIn())).toBe('list');
+    expect(keysScreen(asSignIn(), refused('keys.mint'))).toBe('cannot-manage');
+    expect(keysScreen(holding('keys.mint'), refused('keys.mint'))).toBe('cannot-manage');
+    expect(keysScreen(asSignIn(), new MarfaRequestError(401, {}))).toBe('list');
+  });
+
+  it('leaves a pasted key’s screens as they are', () => {
+    expect(keysScreen(asKey(FULL))).toBe('list');
+    expect(keysScreen(asKey(key()))).toBe('cannot-manage');
+    expect(keysScreen(asKey(FULL), refused('keys.mint'))).toBe('list');
+  });
+
+  it('is no key in the list', () => {
+    expect(isOwnKey(holding('keys.manage'), key())).toBe(false);
+    expect(isOwnKey(asKey(key()), key())).toBe(true);
+    expect(isOwnKey(asKey(key()), key({ id: 'k2' }))).toBe(false);
+  });
+
+  it('starts a new key from what it holds, naming every family', () => {
+    expect(presetReach('everything', asSignIn(HELD))).toEqual({ ...HELD, sources: [] });
+    expect(presetReach('content-read', asSignIn(HELD))).toEqual({
+      type_permissions: { '*': 'read', 'system.*': 'none', 'app.*': 'none' },
+      metadata_permissions: { '*': 'read', types: 'read' },
+      edge_permissions: { '*': 'read' },
+      permissions: [],
+      sources: [],
+    });
+  });
+
+  it('offers only the permissions it holds, and a pasted key all of them', () => {
+    const names = (caller: Caller) => offeredPermissions(caller).map(({ name }) => name);
+    expect(names(holding('keys.mint', 'items.purge')).sort()).toEqual(['items.purge', 'keys.mint']);
+    expect(names(asSignIn())).toEqual([]);
+    expect(names(asKey(key()))).toHaveLength(14);
+  });
+
+  it('offers no preset when what it holds is unknown', () => {
+    expect(presets(asSignIn())).toEqual([]);
+    expect(presets(asSignIn(HELD)).map(({ id }) => id)).toEqual(
+      presets(asKey(FULL)).map(({ id }) => id),
     );
+  });
+
+  it('never calls itself a key', () => {
+    for (const { title, says } of presets(asSignIn(HELD))) {
+      expect(`${title} ${says}`).not.toMatch(/this key/i);
+    }
+    expect(keyRefusal(holding('keys.manage'), refused('keys.mint'))?.message).not.toMatch(
+      /API key/i,
+    );
+  });
+
+  it('makes a key that outlasts it only when it holds keys.manage', () => {
+    const reach = { permissions: [] };
+    expect(keyRequest(holding('keys.mint', 'keys.manage'), form, reach)).toEqual({
+      ...form,
+      ...reach,
+      owner_key: true,
+    });
+    for (const caller of [holding('keys.mint'), asSignIn()]) {
+      expect(keyRequest(caller, form, reach)).toEqual({ ...form, ...reach });
+    }
+  });
+
+  it('sends for a pasted key only what the form holds', () => {
+    expect(keyRequest(asKey(FULL), form, {})).toEqual(form);
+  });
+
+  it('says whose key it will be, by the same fact that sends owner_key', () => {
+    const owners = /^You, not your Raycast sign-in\. The key keeps working after you disconnect/;
+    const signIns = /^Your Raycast sign-in\./;
+    for (const caller of [holding('keys.manage'), holding('keys.mint', 'keys.manage')]) {
+      expect(keyRequest(caller, form, {})).toHaveProperty('owner_key', true);
+      expect(keyOwnerWords(caller)).toMatch(owners);
+    }
+    for (const caller of [holding('keys.mint'), asSignIn()]) {
+      expect(keyRequest(caller, form, {})).not.toHaveProperty('owner_key');
+      expect(keyOwnerWords(caller)).toMatch(signIns);
+    }
+    expect(keyOwnerWords(asKey(FULL))).toBeUndefined();
+  });
+
+  it('says a permission is needed only of a caller not known to hold it', () => {
+    const narrowOnly = new MarfaRequestError(403, {
+      error: {
+        code: 'forbidden',
+        message: 'This key can only be narrowed',
+        details: { required_scope: 'keys.mint' },
+      },
+    });
+    const shown = { field: 'permissions', message: narrowOnly.message };
+    expect(keyRefusal(holding('keys.mint'), narrowOnly)).toEqual(shown);
+    expect(keyRefusal(asKey(FULL), narrowOnly)).toEqual(shown);
+    for (const caller of [holding('keys.manage'), asSignIn()]) {
+      expect(keyRefusal(caller, narrowOnly)?.message).toMatch(/^Your sign-in needs/);
+    }
+    expect(keyRefusal(asKey(key()), narrowOnly)?.message).toMatch(/^The API Key does not hold/);
+  });
+});
+
+describe('what a caller is told', () => {
+  const signedIn = (...permissions: NonNullable<KeyReach['permissions']>) =>
+    asSignIn({ permissions });
+
+  it('names the key where one is pasted, and the sign-in where none is', () => {
+    expect(cannotManageWords(asKey(key())).title).toBe('This key cannot manage keys');
+    const { title, description } = cannotManageWords(signedIn());
+    expect(title).toBe('Your sign-in can’t manage keys');
+    expect(description).not.toContain('this key');
+  });
+
+  it('says what a claimed source needs unless the sign-in has both permissions', () => {
+    const needs = 'your sign-in needs both';
+    expect(claimedSourcesInfo(signedIn('keys.mint', 'keys.manage'))).not.toContain(needs);
+    expect(claimedSourcesInfo(signedIn('keys.mint'))).toContain(needs);
+    expect(claimedSourcesInfo(asSignIn())).toContain(needs);
+    expect(claimedSourcesInfo(asKey(key()))).toContain('those it claims');
   });
 });

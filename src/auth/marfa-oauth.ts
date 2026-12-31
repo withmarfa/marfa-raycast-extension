@@ -9,7 +9,7 @@ import {
 } from '@raycast/api';
 import { serverOrigin } from './issuer';
 import { rememberSignedIn } from './session-credential';
-import { askForConsentNextTime, signIn, type Raycast } from './sign-in';
+import { askForConsentNextTime, grantedScope, signIn, type Raycast } from './sign-in';
 
 const raycast: Raycast = {
   oauth: new OAuth.PKCEClient({
@@ -34,6 +34,10 @@ const issuer = () => serverOrigin(getPreferenceValues<Preferences>().apiUrl);
 
 export async function requestConsentOnNextLaunch(): Promise<void> {
   await askForConsentNextTime(issuer(), raycast);
+}
+
+export function signedInScope(): Promise<string> {
+  return grantedScope(issuer(), raycast);
 }
 
 let signingIn: Promise<void> | undefined;

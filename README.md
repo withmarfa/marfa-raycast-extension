@@ -100,7 +100,7 @@ Copy the key from the first line of output. Marfa shows it once. To mint the key
 | Create Item   | Create a note, or an item of any type your server holds, in a form built from the type. It starts from the text you have selected. |
 | Browse        | Search your items. Open, edit, tag, archive, reply to, annotate, trash, or delete them.                                            |
 | Type Registry | See every type your server holds and the fields each one declares.                                                                 |
-| Manage Keys   | List, make, change, and revoke API keys. Needs a key that holds `keys.mint` or `keys.manage`.                                      |
+| Manage Keys   | List, make, change, and revoke API keys. Needs a key or a sign-in that holds `keys.mint` or `keys.manage`.                         |
 | Status        | Check your server, its contract, and your API key or your sign-in.                                                                 |
 
 ## Widgets
@@ -150,6 +150,10 @@ Yes, when Marfa runs on the same Mac, because the extension only talks to your s
 ### What can the key do?
 
 Only what you gave it. The extension tells you which permission is missing when Marfa refuses something. To delete items for good, the key needs `items.purge`. To change the key, use `marfa keys update` or the extension's Manage Keys command with a credential that can manage it.
+
+### What happens to a key I make while signed in?
+
+When your sign-in holds `keys.manage`, the key is yours and keeps working after you disconnect Raycast. Without `keys.manage`, the key belongs to the sign-in: Marfa revokes it if you reduce Raycast's access below what the key holds, and you can revoke it when you disconnect Raycast. The form says which applies.
 
 ### Which types can I capture?
 

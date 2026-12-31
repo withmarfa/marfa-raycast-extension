@@ -107,9 +107,88 @@ export function canManageKeys(key: ApiKey): boolean {
   return held.includes('keys.mint') || held.includes('keys.manage');
 }
 
+export type KeyReach = Partial<Record<MapField, Map>> & {
+  permissions?: Permission[];
+  sources?: string[];
+};
+
+// A sign-in has no key of its own. Its reach is `undefined` when its token answer named no scope.
+export type Caller =
+  { kind: 'key'; apiKey: ApiKey } | { kind: 'sign-in'; reach: KeyReach | undefined };
+
+const holds = (caller: Caller, permission: Permission): boolean =>
+  heldReach(caller).permissions?.includes(permission) === true;
+
+export function isOwnKey(caller: Caller, key: ApiKey): boolean {
+  return caller.kind === 'key' && caller.apiKey.id === key.id;
+}
+
+// Only the server knows what an unknown grant allows, so its answer to listing the keys decides.
+export function keysScreen(caller: Caller, listError?: unknown): 'list' | 'cannot-manage' {
+  if (caller.kind === 'key') return canManageKeys(caller.apiKey) ? 'list' : 'cannot-manage';
+  const refused =
+    listError instanceof MarfaRequestError &&
+    listError.status === 403 &&
+    refusalDetails(listError).required_scope === 'keys.mint';
+  const neither =
+    caller.reach !== undefined && !holds(caller, 'keys.mint') && !holds(caller, 'keys.manage');
+  return refused || neither ? 'cannot-manage' : 'list';
+}
+
+export function cannotManageWords(caller: Caller): { title: string; description: string } {
+  if (caller.kind === 'key') {
+    return {
+      title: 'This key cannot manage keys',
+      description: `Manage Keys needs the keys.mint or keys.manage permission, which the API Key “${caller.apiKey.label}” holds neither of. Mint a key that holds them with the CLI and put it in the extension preferences.`,
+    };
+  }
+  return {
+    title: 'Your sign-in can’t manage keys',
+    description:
+      'It needs the keys.mint or keys.manage permission. Choose Review What Marfa Shares to sign in again and allow one, or put an API key that has one in the extension preferences.',
+  };
+}
+
+// Marfa keeps a key made with `owner_key` when the app that made it is narrowed or disconnected, and
+// refuses the field from a sign-in without `keys.manage` (0.0.190).
+const makesOwnerKeys = (caller: Caller) =>
+  caller.kind === 'sign-in' && holds(caller, 'keys.manage');
+
+export function keyOwnerWords(caller: Caller): string | undefined {
+  if (caller.kind === 'key') return undefined;
+  return makesOwnerKeys(caller)
+    ? 'You, not your Raycast sign-in. The key keeps working after you disconnect Raycast, until you revoke it.'
+    : 'Your Raycast sign-in. If you reduce Raycast’s access below what this key has, Marfa revokes the key. When you disconnect Raycast, you can revoke it too. To make a key that doesn’t depend on Raycast, your sign-in needs the keys.manage permission.';
+}
+
+export function keyRequest<T extends object>(caller: Caller, named: T, reach: KeyReach) {
+  return { ...named, ...reach, ...(makesOwnerKeys(caller) ? { owner_key: true } : {}) };
+}
+
+export function offeredPermissions(caller: Caller): typeof GRANTABLE_PERMISSIONS {
+  if (caller.kind === 'key') return GRANTABLE_PERMISSIONS;
+  return GRANTABLE_PERMISSIONS.filter(({ name }) => holds(caller, name));
+}
+
+export function claimedSourcesInfo(caller: Caller): string {
+  const claims = 'Comma-separated sources a write by this key may name besides its own.';
+  if (caller.kind === 'key') {
+    return `${claims} This key can grant only its own source and those it claims.`;
+  }
+  return holds(caller, 'keys.mint') && holds(caller, 'keys.manage')
+    ? claims
+    : `${claims} To add one, your sign-in needs both keys.mint and keys.manage.`;
+}
+
 export type PresetId = 'everything' | 'content-write' | 'content-read';
 
-export const PRESETS: readonly { id: PresetId; title: string; says: string }[] = [
+export interface Preset {
+  id: PresetId;
+  title: string;
+  says: string;
+}
+
+const KEY_PRESETS: readonly Preset[] = [
   {
     id: 'everything',
     title: 'Everything this key holds',
@@ -127,27 +206,52 @@ export const PRESETS: readonly { id: PresetId; title: string; says: string }[] =
   },
 ];
 
+const SIGN_IN_PRESETS: readonly Preset[] = [
+  {
+    id: 'everything',
+    title: 'Everything your sign-in holds',
+    says: 'The new key gets the same maps and permissions as your sign-in.',
+  },
+  {
+    id: 'content-write',
+    title: 'Content, read and write',
+    says: 'Items, their tags and their edges, as far as your sign-in reaches them. No permissions.',
+  },
+  {
+    id: 'content-read',
+    title: 'Content, read only',
+    says: 'Items, their tags and their edges, read only, as far as your sign-in reaches them. No permissions.',
+  },
+];
+
+export function presets(caller: Caller): readonly Preset[] {
+  if (caller.kind === 'key') return KEY_PRESETS;
+  return caller.reach ? SIGN_IN_PRESETS : [];
+}
+
 export function narrowToRead(map: Map): Map {
   return Object.fromEntries(
     Object.entries(map).map(([key, level]) => [key, level === 'write' ? 'read' : level]),
   );
 }
 
-export type KeyReach = Partial<Record<MapField, Map>> & {
-  permissions?: Permission[];
-  sources?: string[];
-};
-
 // An empty reach makes the server copy the creator's whole set; naming any family takes only
 // what it names (`keys-and-oauth/mint-names-families`), hence the explicit empty lists.
-export function presetReach(id: PresetId, creator: ApiKey): KeyReach {
-  if (id === 'everything') return {};
+export function presetReach(id: PresetId, caller: Caller): KeyReach {
+  if (id === 'everything') {
+    return caller.kind === 'key' ? {} : { ...caller.reach, sources: [] };
+  }
+  const creator = heldReach(caller);
   const reach: KeyReach = { permissions: [], sources: [] };
   for (const field of CONTENT_MAPS) {
-    const held: Map = (creator[field] as Map | undefined) ?? {};
+    const held: Map = creator[field] ?? {};
     reach[field] = id === 'content-read' ? narrowToRead(held) : { ...held };
   }
   return reach;
+}
+
+export function heldReach(caller: Caller): KeyReach {
+  return caller.kind === 'key' ? (caller.apiKey as KeyReach) : (caller.reach ?? {});
 }
 
 export function formatMap(map: Map | undefined): string {
@@ -293,16 +397,20 @@ function mapOfScope(scope: string): MapField | undefined {
   return 'type_permissions';
 }
 
+function refusalDetails(error: MarfaRequestError): Record<string, unknown> {
+  const body = error.body as { error?: { details?: Record<string, unknown> } } | undefined;
+  return body?.error?.details ?? {};
+}
+
 export type KeyRefusalField = 'source' | 'sources' | 'permissions' | MapField;
 
 export function keyRefusal(
+  caller: Caller,
   error: unknown,
   submittedSource?: string,
 ): { field?: KeyRefusalField; message: string } | undefined {
   if (!(error instanceof MarfaRequestError)) return undefined;
-  const details =
-    (error.body as { error?: { details?: Record<string, unknown> } } | undefined)?.error?.details ??
-    {};
+  const details = refusalDetails(error);
   if (error.status === 409 && typeof details.source === 'string') {
     return {
       field: 'source',
@@ -310,8 +418,14 @@ export function keyRefusal(
     };
   }
   if (error.status === 403) {
-    if (details.required_scope === 'keys.mint') {
-      return { message: 'The API Key does not hold keys.mint, so it cannot manage keys' };
+    // A refused widening names the added permission even when the caller holds it (0.0.190).
+    if (details.required_scope === 'keys.mint' && !holds(caller, 'keys.mint')) {
+      return {
+        message:
+          caller.kind === 'sign-in'
+            ? 'Your sign-in needs the keys.mint permission for this. To allow it, open Status and choose Review What Marfa Shares.'
+            : 'The API Key does not hold keys.mint, so it cannot manage keys',
+      };
     }
     if (typeof details.required_scope === 'string') {
       const scope = details.required_scope;
