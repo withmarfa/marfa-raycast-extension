@@ -39,7 +39,7 @@
       "name": "manage-keys",
       "title": "Manage Keys",
       "subtitle": "Marfa",
-      "description": "List, mint, change and revoke the server's API keys, with a key holding keys.mint or keys.manage",
+      "description": "List, mint, change and revoke the server's API keys, with a key or a sign-in holding keys.mint or keys.manage",
       "mode": "view"
     },
     {
