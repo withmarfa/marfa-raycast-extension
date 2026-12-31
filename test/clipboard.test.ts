@@ -94,6 +94,12 @@ describe('copied HTML', () => {
     expect(htmlToMarkdown(html)).toBe('| Name | Qty |\n| --- | --- |\n| Flour | 500 \\| g |');
   });
 
+  it('keeps a backslash before a pipe in a table cell', () => {
+    const html =
+      '<table><thead><tr><th>Command</th></tr></thead><tbody><tr><td>grep "a\\|b"</td></tr></tbody></table>';
+    expect(htmlToMarkdown(html)).toBe('| Command |\n| --- |\n| grep "a\\\\\\|b" |');
+  });
+
   it('takes a Google Docs copy with no formatting as its plain text', () => {
     const html =
       '<b style="font-weight:normal;" id="docs-internal-guid-2"><p><span>a*b_c</span></p></b>';
