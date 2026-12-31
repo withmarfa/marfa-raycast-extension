@@ -11,13 +11,18 @@ import { usePromise } from '@raycast/utils';
 import { CONTRACT_VERSION } from '@withmarfa/client';
 import { withMarfaAccessToken } from './auth/with-marfa-access-token';
 import { pastedApiKey } from './auth/session-credential';
+import { checkCredential } from './check-credential';
 import { ReauthorizeAction } from './components/ReauthorizeAction';
 import { describeFailure, type Failure } from './failure';
-import { currentKey, getInstance, serverUrl, type ApiKey } from './marfa';
+import { currentKey, getInstance, listTypes, serverUrl, type ApiKey } from './marfa';
 
 function Status() {
   const instance = usePromise(getInstance, [], { onError: () => undefined });
-  const key = usePromise(currentKey, [], { onError: () => undefined });
+  const key = usePromise(
+    () => checkCredential(Boolean(pastedApiKey()), { currentKey, listTypes }),
+    [],
+    { onError: () => undefined },
+  );
   const isLoading = instance.isLoading || key.isLoading;
 
   const instanceFailure = instance.error ? describeFailure(instance.error) : undefined;
