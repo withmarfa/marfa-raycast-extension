@@ -1,5 +1,4 @@
-import type { Item, TypeDefinition } from './marfa';
-import { noteExcerpt, noteTitle } from './notes';
+import type { Item, NamedItem, TypeDefinition } from './marfa';
 import {
   ancestry,
   type FieldDefinition,
@@ -25,8 +24,8 @@ export interface Registry {
   fields(typeId: string): Record<string, FieldDefinition>;
   required(typeId: string): Set<string>;
   isNote(typeId: string): boolean;
-  titleOf(item: Item): string;
-  subtitleOf(item: Item): string;
+  titleOf(item: NamedItem): string;
+  subtitleOf(item: NamedItem): string | undefined;
   bodyOf(item: Item): string;
   filterable(): TypeDefinition[];
 }
@@ -69,24 +68,17 @@ export function buildRegistry(answered: readonly TypeDefinition[] | undefined): 
     return text(item.properties[field]) ?? text(item.properties.description) ?? '';
   }
 
-  function titleOf(item: Item): string {
-    if (item.type === NOTE_TYPE) return noteTitle(bodyOf(item));
-    const field = hint(item.type, 'title_field');
-    const p = item.properties;
-    return (
-      (field ? text(p[field]) : undefined) ??
-      (isNote(item.type) ? noteTitle(bodyOf(item)) : undefined) ??
-      text(p.title) ??
-      text(p.name) ??
-      text(p.url) ??
-      label(item.type)
-    );
+  function titleOf(item: NamedItem): string {
+    return item.display.name ?? 'Untitled';
   }
 
-  function subtitleOf(item: Item): string {
-    if (isNote(item.type)) return noteExcerpt(bodyOf(item));
-    const body = bodyOf(item);
-    return body ? noteTitle(body) : '';
+  function subtitleOf(item: NamedItem): string | undefined {
+    const { name, preview } = item.display;
+    if (preview === null || preview === name) return undefined;
+    // The server leaves out the line a name came from, not a first line that repeats a title.
+    const titled = name !== null && item.properties[hint(item.type, 'title_field') ?? 'title'];
+    const repeats = titled === name && bodyOf(item).trim().split('\n', 1)[0]?.trim() === name;
+    return repeats && preview.startsWith(`${name} `) ? preview.slice(name.length + 1) : preview;
   }
 
   return {

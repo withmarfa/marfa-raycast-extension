@@ -58,7 +58,9 @@ The extension keeps no copy of your data, so every command needs a server it can
 
 ### 1. Get a Marfa server
 
-Skip this step if you already run Marfa.
+The extension needs Marfa 0.0.184 or later.
+
+Skip the rest of this step if you already run Marfa.
 
 On an Apple silicon Mac, follow the Marfa installation instructions to get the CLI and server. [Install Marfa](https://github.com/withmarfa/marfa#try-it-locally).
 

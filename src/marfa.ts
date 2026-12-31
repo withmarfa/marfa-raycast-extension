@@ -13,9 +13,16 @@ export type ConflictResolution = {
   conflicted_copy_id?: string;
 };
 
-export interface Entry {
+// The name and preview, which only a read that asks for `display` answers.
+export type NamedItem = Item & { display: components['schemas']['ItemDisplay'] };
+
+export interface Written {
   item: Item;
   metadata: Metadata;
+}
+
+export interface Entry extends Written {
+  item: NamedItem;
 }
 
 export interface Page {
@@ -88,9 +95,19 @@ function rows<T>(page: { data?: T[] }): T[] {
 }
 
 // Every call asks for metadata, so a bare row means the server changed shape.
-function asEntry(row: Item | Entry): Entry {
+function asWritten(row: Item | Written): Written {
   if (typeof row === 'object' && row !== null && 'item' in row && 'metadata' in row) return row;
   throw unexpected("an item's tags");
+}
+
+function named(item: Item): NamedItem {
+  if (!item.display) throw unexpected("an item's name");
+  return item as NamedItem;
+}
+
+function asEntry(row: Item | Written): Entry {
+  const { item, ...rest } = asWritten(row);
+  return { ...rest, item: named(item) };
 }
 
 export async function listItems(options: {
@@ -111,7 +128,7 @@ export async function listItems(options: {
           tier: options.tier ?? 'all',
           sort: 'updated_at',
           direction: 'desc',
-          include: 'metadata',
+          include: 'metadata,display',
           limit: options.limit ?? 50,
           cursor: options.cursor,
         },
@@ -157,6 +174,7 @@ export async function searchItems(options: {
               filter: options.filter,
               state: options.state,
               tier: options.tier ?? 'all',
+              include: 'display',
               limit,
               cursor,
             },
@@ -170,7 +188,11 @@ export async function searchItems(options: {
 
 export async function getItem(id: string, state?: 'trashed' | 'any'): Promise<Entry> {
   return asEntry(
-    await answer(marfa().GET('/items/{id}', { params: { path: { id }, query: { state } } })),
+    await answer(
+      marfa().GET('/items/{id}', {
+        params: { path: { id }, query: { state, include: 'display' } },
+      }),
+    ),
   );
 }
 
@@ -186,7 +208,7 @@ export async function createItem(input: {
   tags: string[];
   tier?: Tier;
   edges?: Record<string, string[]>;
-}): Promise<Entry> {
+}): Promise<Written> {
   const created = await answer(
     marfa().POST('/items', {
       body: {
@@ -198,7 +220,7 @@ export async function createItem(input: {
       },
     }),
   );
-  return asEntry(created);
+  return asWritten(created);
 }
 
 export async function updateItem(input: {
@@ -207,7 +229,7 @@ export async function updateItem(input: {
   properties: Record<string, unknown>;
   mode?: 'merge' | 'replace';
   settle: boolean;
-}): Promise<Entry & { resolution?: ConflictResolution }> {
+}): Promise<Written & { resolution?: ConflictResolution }> {
   const request = editRequest({
     version: input.version,
     properties: input.properties,
@@ -220,7 +242,7 @@ export async function updateItem(input: {
       body: request.body,
     }),
   );
-  return { ...asEntry(updated), resolution: updated.conflict_resolution };
+  return { ...asWritten(updated), resolution: updated.conflict_resolution };
 }
 
 export async function trashItem(id: string): Promise<void> {
@@ -308,13 +330,15 @@ export async function createEdge(edge: {
 
 // At most 100 ids a request. An id that does not resolve, a trashed one included, is omitted
 // rather than refused (`items/bulk-get-omits`).
-export async function getMany(ids: readonly string[]): Promise<Item[]> {
-  const items: Item[] = [];
+export async function getMany(ids: readonly string[]): Promise<NamedItem[]> {
+  const items: NamedItem[] = [];
   for (let start = 0; start < ids.length; start += 100) {
     const batch = await answer(
-      marfa().POST('/items/bulk-get', { body: { ids: ids.slice(start, start + 100) } }),
+      marfa().POST('/items/bulk-get', {
+        body: { ids: ids.slice(start, start + 100), include: ['display'] },
+      }),
     );
-    items.push(...rows(batch));
+    items.push(...rows(batch).map(named));
   }
   return items;
 }

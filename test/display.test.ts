@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildRegistry, changedProperties, parseTags } from '../src/display';
-import type { Item, TypeDefinition } from '../src/marfa';
+import type { Item, NamedItem, TypeDefinition } from '../src/marfa';
 
 function type(id: string, extra: Partial<TypeDefinition> = {}): TypeDefinition {
   return { id, fields: {}, version: 1, ...extra };
@@ -40,40 +40,54 @@ const registry = buildRegistry([
   type('system.key', { label: 'Key' }),
 ]);
 
-describe('the registry names an item', () => {
-  it('names a note by its body, never by its stored title', () => {
-    const note = item('core.note', { title: '27 September 2026', body: '## Groceries\neggs' });
+function named(
+  typeId: string,
+  properties: Record<string, unknown>,
+  name: string | null,
+  preview: string | null,
+): NamedItem {
+  return { ...item(typeId, properties), display: { name, preview } };
+}
+
+describe('the registry names a row', () => {
+  it('shows the name and the preview the server answers', () => {
+    const note = named('core.note', { body: '## Groceries\neggs' }, 'Groceries', 'eggs');
     expect(registry.titleOf(note)).toBe('Groceries');
     expect(registry.subtitleOf(note)).toBe('eggs');
   });
 
+  it('calls an item nothing names Untitled, whatever its type', () => {
+    for (const typeId of ['core.note', 'core.bookmark', 'vendor.thing']) {
+      expect(registry.titleOf(named(typeId, {}, null, null))).toBe('Untitled');
+    }
+  });
+
+  it('shows no subtitle where there is no preview, or it is the name', () => {
+    expect(registry.subtitleOf(named('core.note', {}, 'Plan', null))).toBeUndefined();
+    expect(registry.subtitleOf(named('core.bookmark', {}, 'Plan', 'Plan'))).toBeUndefined();
+  });
+
+  it('leaves a first line that repeats a title out of the subtitle', () => {
+    const titled = { title: 'Groceries', body: 'Groceries\neggs' };
+    expect(registry.subtitleOf(named('core.note', titled, 'Groceries', 'Groceries eggs'))).toBe(
+      'eggs',
+    );
+    // Named by its first line, which the server left out: the second is the text's own.
+    const untitled = { body: 'Yes\nYes we can' };
+    expect(registry.subtitleOf(named('core.note', untitled, 'Yes', 'Yes we can'))).toBe(
+      'Yes we can',
+    );
+  });
+
   it('treats a type declared beneath the note as a note', () => {
     expect(registry.isNote('app.journal')).toBe(true);
-    expect(registry.titleOf(item('app.journal', { body: 'Dear diary' }))).toBe('Dear diary');
     expect(registry.isNote('core.bookmark')).toBe(false);
   });
 
-  it("uses a note-derived type's title field without changing plain-note titles", () => {
-    expect(
-      registry.titleOf(item('app.journal', { title: 'Journal entry', body: 'Body heading' })),
-    ).toBe('Journal entry');
-    expect(registry.titleOf(item('app.journal', { body: 'Body heading' }))).toBe('Body heading');
-    expect(registry.titleOf(item('core.note', { title: 'Date stamp', body: 'Body heading' }))).toBe(
-      'Body heading',
-    );
-  });
-
-  it('follows the registry hints for other types, then the usual fields, then the label', () => {
-    expect(registry.titleOf(item('core.email', { subject: 'Invoice', text: 'Attached' }))).toBe(
-      'Invoice',
-    );
+  it("reads the body by the type's hint, and labels a type the registry does not hold", () => {
     expect(registry.bodyOf(item('core.email', { subject: 'Invoice', text: 'Attached' }))).toBe(
       'Attached',
     );
-    expect(registry.titleOf(item('core.bookmark', { url: 'https://example.com' }))).toBe(
-      'https://example.com',
-    );
-    expect(registry.titleOf(item('core.bookmark', {}))).toBe('Bookmark');
     expect(registry.label('vendor.thing')).toBe('Thing');
   });
 

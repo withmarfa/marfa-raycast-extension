@@ -10,6 +10,7 @@ import {
   sidebarEntries,
   summarizeComplex,
   threadPlacement,
+  versionMarkdown,
 } from '../src/item-view';
 import type { Edge, Item } from '../src/marfa';
 import { schema } from './fixtures';
@@ -102,6 +103,13 @@ describe('the detail page', () => {
     expect(buildItemMarkdown({ item: item({}), title: 'Empty', titleIsBody: true })).toBe(
       '_Empty_',
     );
+  });
+
+  it('heads a version with its own stored title, and a note with none', () => {
+    const task = item({ title: 'Old name', description: 'Then' }, 'core.task');
+    expect(versionMarkdown(task, { isNote: false })).toBe('# Old name\n\nThen');
+    expect(versionMarkdown(item({ title: 'Kept', body: 'Words' }), { isNote: true })).toBe('Words');
+    expect(versionMarkdown(item({}, 'core.task'), { isNote: false })).toBe('_No text_');
   });
 
   it('orders body fields with the type’s own first', () => {
