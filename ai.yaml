@@ -12,9 +12,9 @@ instructions: |
 
   Use capture-item to save anything. A note is type core.note with one
   property, body, in the person's words and in markdown, its first line naming
-  it, since every app titles a note by its first line. For any other kind of
-  item, call list-types with that type first to learn its fields and which are
-  required, then pass each as text. Add tags only when they asked for them.
+  it. For any other kind of item, call list-types with that type first to learn
+  its fields and which are required, then pass each as text. Add tags only when
+  they asked for them.
 
   Use list-types to learn what kinds of item the server holds, or what one
   kind takes.
@@ -64,7 +64,6 @@ evals:
       capture-item:
         id: itm_2
         type: core.note
-        title: The runner pool is fixed
         tier: library
         properties:
           body: The runner pool is fixed
@@ -103,7 +102,6 @@ evals:
       capture-item:
         id: itm_3
         type: core.task
-        title: Renew the passport
         tier: library
         properties:
           title: Renew the passport
