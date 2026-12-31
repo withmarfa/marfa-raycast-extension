@@ -25,6 +25,7 @@ export interface Registry {
   required(typeId: string): Set<string>;
   isNote(typeId: string): boolean;
   titleOf(item: NamedItem): string;
+  wholeTitleOf(item: NamedItem): string;
   subtitleOf(item: NamedItem): string | undefined;
   bodyOf(item: Item): string;
   filterable(): TypeDefinition[];
@@ -72,6 +73,14 @@ export function buildRegistry(answered: readonly TypeDefinition[] | undefined): 
     return item.display.name ?? 'Untitled';
   }
 
+  // The server cuts a name short (`types/item-name-text`), so one cut from the title field is shown whole.
+  function wholeTitleOf(item: NamedItem): string {
+    const name = titleOf(item);
+    const stored = text(item.properties[hint(item.type, 'title_field') ?? 'title']);
+    const whole = stored?.replace(/\s+/g, ' ').trim();
+    return whole?.startsWith(name.replace(/…$/, '')) ? whole : name;
+  }
+
   function subtitleOf(item: NamedItem): string | undefined {
     const { name, preview } = item.display;
     return preview === null || preview === name ? undefined : preview;
@@ -89,6 +98,7 @@ export function buildRegistry(answered: readonly TypeDefinition[] | undefined): 
     required: (typeId) => requiredFieldNames(types, typeId),
     isNote,
     titleOf,
+    wholeTitleOf,
     subtitleOf,
     bodyOf,
     filterable: () =>

@@ -77,7 +77,7 @@ export function ItemDetail({
   const titleField = registry.titleField(item.type);
   const markdown = buildItemMarkdown({
     item,
-    title,
+    title: registry.wholeTitleOf(item),
     bodyField,
     titleField,
     titleIsBody: isNote,

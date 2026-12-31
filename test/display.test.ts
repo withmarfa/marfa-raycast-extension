@@ -67,6 +67,15 @@ describe('the registry names a row', () => {
     expect(registry.subtitleOf(named('core.bookmark', {}, 'Plan', 'Plan'))).toBeUndefined();
   });
 
+  it('gives the whole title where the name was cut from it, and the name where it was not', () => {
+    const subject = 'A long subject '.repeat(12).trim();
+    const cut = `${subject.slice(0, 119)}…`;
+    expect(registry.wholeTitleOf(named('core.email', { subject }, cut, null))).toBe(subject);
+    const excerpt = named('core.email', { subject: 'Other' }, 'Excerpt From Walden', null);
+    expect(registry.wholeTitleOf(excerpt)).toBe('Excerpt From Walden');
+    expect(registry.wholeTitleOf(named('core.email', {}, null, null))).toBe('Untitled');
+  });
+
   it('treats a type declared beneath the note as a note', () => {
     expect(registry.isNote('app.journal')).toBe(true);
     expect(registry.isNote('core.bookmark')).toBe(false);
