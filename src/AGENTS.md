@@ -12,6 +12,12 @@ Rules for the commands, views, widgets, and pure modules in `src/`. The root `AG
 - A failure that stops everything (`SETUP_KINDS` in `failure.ts`) replaces the view with what to change and a way to the preferences. Anything else is a toast.
 - A refusal names the missing permission. Never hide an action because the key might lack it.
 
+## Sign-in
+
+- `@withmarfa/client` reads the metadata, registers the app, builds the approval address, and exchanges and refreshes tokens. `auth/` decides only the scopes, when to ask for consent, and what to store.
+- Refresh, save, or remove tokens only inside `withTokenLock`. Raycast runs commands and tools at the same time, and Marfa ends a sign-in whose refresh token is used twice. Never hold the lock while the browser is open.
+- Only `invalid_grant` or `invalid_client` from a refresh signs the person in again. Every other failure keeps the tokens and says what went wrong.
+
 ## Edits
 
 - The server merges; the extension never does. Every edit goes against the version the form loaded, through `editRequest` in `requests.ts`.
@@ -75,5 +81,6 @@ Rules for the commands, views, widgets, and pure modules in `src/`. The root `AG
 - **Item misnamed.** Flag a name or preview worked out from an item's properties, a read that shows either without asking for `display`, or a capture that writes a plain note's `title`.
 - **Key widened.** Flag a key edit that can send a map or permission the person did not change.
 - **Hidden or unchecked value.** Flag a form path that sends a value not on screen, or skips a check the server makes.
-- **Key exposed.** Flag an error path that can show or log the API key.
+- **Key exposed.** Flag an error path that can show or log the API key, a token, a code, or a verifier.
+- **Tokens changed without the lock.** Flag a refresh, save, or removal of tokens outside `withTokenLock`, or an approval that waits inside it.
 - **Widget left loading.** Flag a widget path where `isLoading` can stay true, a toast, alert or `launchCommand` outside an action, or a server call outside `marfa.ts`.

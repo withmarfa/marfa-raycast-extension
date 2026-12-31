@@ -1,6 +1,6 @@
 ### Connect to your Marfa server
 
-1. Find the address where your Marfa server answers, such as `http://127.0.0.1:8602`, and enter it as **Server URL**.
+1. Find the address where your Marfa server answers, such as `http://localhost:8600`, and enter it as **Server URL**.
 2. Mint a key for Raycast. For a default local installation, run this command on the server's Mac:
 
    ```sh
