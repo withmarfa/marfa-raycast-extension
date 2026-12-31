@@ -130,7 +130,6 @@ export default async function tool(input: Input) {
     return {
       id: item.id,
       type: item.type,
-      title: registry.titleOf(item),
       tier: item.tier,
       properties: item.properties,
       tags: metadata.tags,

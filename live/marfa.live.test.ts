@@ -263,6 +263,41 @@ describe('a page that ends early', () => {
   });
 });
 
+describe('names and previews', () => {
+  it('answers them on list, search, detail and bulk get', async () => {
+    const word = `axolotl${stamp}`;
+    const titled = await marfa.createItem({
+      type: 'core.note',
+      properties: { title: `Titled ${word}`, body: `Titled ${word}\n${word} second` },
+      tags: [],
+    });
+    made.push(titled.item.id);
+    const marked = await note(`## **Marked** ${word}\nrest`);
+    const nameless = await note('#\n> ');
+    const ids = [titled.item.id, marked.item.id, nameless.item.id];
+    const registry = buildRegistry(await marfa.listTypes());
+    const rows = (items: import('../src/marfa').NamedItem[]) =>
+      ids.map((id) => {
+        const item = items.find((candidate) => candidate.id === id);
+        return item && [registry.titleOf(item), registry.subtitleOf(item)];
+      });
+    const expected = [
+      [`Titled ${word}`, `Titled ${word} ${word} second`],
+      [`Marked ${word}`, 'rest'],
+      ['Untitled', undefined],
+    ];
+
+    const listed = await marfa.listItems({ state: 'active', limit: 50 });
+    expect(rows(listed.entries.map((e) => e.item))).toEqual(expected);
+    const found = await marfa.searchItems({ query: word, state: 'active' });
+    // Nothing in the third to search for.
+    expect(rows(found.map((e) => e.item)).slice(0, 2)).toEqual(expected.slice(0, 2));
+    const detail = await Promise.all(ids.map((id) => marfa.getItem(id, 'any')));
+    expect(rows(detail.map((e) => e.item))).toEqual(expected);
+    expect(rows(await marfa.getMany(ids))).toEqual(expected);
+  });
+});
+
 describe('tags', () => {
   it('adds and removes a tag', async () => {
     const created = await note(`tagging ${stamp}`, ['one']);

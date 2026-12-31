@@ -41,6 +41,22 @@ export function buildItemMarkdown(options: {
   return lines.join('\n').trimEnd() || `_${title}_`;
 }
 
+// A version carries no `display`, so only its stored title can head it.
+export function versionMarkdown(
+  item: Item,
+  options: { titleField?: string; bodyField?: string; isNote: boolean },
+): string {
+  const stored = options.isNote
+    ? undefined
+    : readable(item.properties[options.titleField ?? 'title']);
+  return buildItemMarkdown({
+    item,
+    title: stored ?? 'No text',
+    bodyField: options.bodyField,
+    titleIsBody: stored === undefined,
+  });
+}
+
 const RENDERED_KEYS = new Set(['title', 'name', 'url', ...CONVENTIONAL_BODY_FIELDS]);
 
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T/;

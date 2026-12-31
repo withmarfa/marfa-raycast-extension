@@ -7,11 +7,17 @@ function type(id: string, extra: Partial<TypeDefinition> = {}): TypeDefinition {
   return { id, fields: {}, version: 1, ...extra };
 }
 
-function entry(id: string, typeId: string, properties: Record<string, unknown>): Entry {
+function entry(
+  id: string,
+  typeId: string,
+  properties: Record<string, unknown>,
+  name: string | null = null,
+): Entry {
   const item = {
     id,
     type: typeId,
     properties,
+    display: { name, preview: null },
     state: 'active',
     updated_at: '2026-12-12T10:00:00.000Z',
   } as unknown as Item;
@@ -24,12 +30,15 @@ const registry = buildRegistry([
 ]);
 
 describe('the inbox widget rows', () => {
-  it('names a note by its first line, never by its stored title', () => {
-    const [row] = inboxItems(
-      [entry('a', 'core.note', { title: '12 December 2026', body: '# Groceries\neggs' })],
+  it("carries the server's name, and Untitled where there is none", () => {
+    const rows = inboxItems(
+      [entry('a', 'core.note', {}, 'Groceries'), entry('x', 'user.gadget', {})],
       registry,
     );
-    expect(row).toMatchObject({ id: 'a', title: 'Groceries', typeLabel: 'Note' });
+    expect(rows.map((row) => [row.title, row.typeLabel])).toEqual([
+      ['Groceries', 'Note'],
+      ['Untitled', 'Gadget'],
+    ]);
   });
 
   it('carries a bookmark link and no link for a note', () => {
@@ -59,11 +68,6 @@ describe('the inbox widget rows', () => {
     const rows = inboxItems(entries, registry);
     expect(rows).toHaveLength(12);
     expect(rows.map((row) => row.id)).toEqual(entries.slice(0, 12).map(({ item }) => item.id));
-  });
-
-  it('names an item of a type the registry does not hold by its type', () => {
-    const [row] = inboxItems([entry('x', 'user.gadget', {})], registry);
-    expect(row).toMatchObject({ title: 'Gadget', typeLabel: 'Gadget' });
   });
 
   it('answers no rows for no items', () => {

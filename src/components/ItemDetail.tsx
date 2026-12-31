@@ -25,8 +25,9 @@ import {
   type SidebarEntry,
   sidebarEntries,
   summarizeComplex,
+  versionMarkdown,
 } from '../item-view';
-import { type Entry, getItem, getMany, type Item, listEdges, listVersions } from '../marfa';
+import { type Entry, getItem, getMany, listEdges, listVersions, type NamedItem } from '../marfa';
 import { toTitleCase } from '../schema-fields';
 import { ItemActions } from './ItemActions';
 
@@ -76,7 +77,7 @@ export function ItemDetail({
   const titleField = registry.titleField(item.type);
   const markdown = buildItemMarkdown({
     item,
-    title,
+    title: registry.wholeTitleOf(item),
     bodyField,
     titleField,
     titleIsBody: isNote,
@@ -332,7 +333,7 @@ function RelatedItems({
   );
 }
 
-function VersionList({ item, registry }: { item: Item; registry: Registry }) {
+function VersionList({ item, registry }: { item: NamedItem; registry: Registry }) {
   const versions = usePromise((id: string) => listVersions(id), [item.id], {
     onError: (error) => void showFailure(error, 'Reading the versions'),
   });
@@ -360,11 +361,10 @@ function VersionList({ item, registry }: { item: Item; registry: Registry }) {
             subtitle={formatRelative(version.created_at)}
             detail={
               <List.Item.Detail
-                markdown={buildItemMarkdown({
-                  item: as,
-                  title: registry.titleOf(as),
+                markdown={versionMarkdown(as, {
+                  titleField: registry.titleField(item.type),
                   bodyField,
-                  titleIsBody: registry.isNote(item.type),
+                  isNote: registry.isNote(item.type),
                 })}
                 metadata={
                   <List.Item.Detail.Metadata>

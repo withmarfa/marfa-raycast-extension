@@ -262,7 +262,7 @@ export function ItemActions({
         )}
       </ActionPanel.Section>
       <ActionPanel.Section title="Copy">
-        <Action.CopyToClipboard title="Copy Title" content={title} />
+        <Action.CopyToClipboard title="Copy Title" content={registry.wholeTitleOf(item)} />
         <Action.CopyToClipboard
           title="Copy ID"
           content={item.id}

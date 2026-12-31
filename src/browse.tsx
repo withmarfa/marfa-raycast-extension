@@ -48,6 +48,10 @@ const TIERS: Array<{ value: TierFilter; title: string }> = [
 
 const ALL_TYPES = '';
 
+// Part of each cache key: Raycast keeps cached rows across an update of the extension, so a change to
+// what a row holds needs a new name here.
+const ROW_SHAPE = 'display';
+
 function Browse() {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string>();
@@ -65,7 +69,8 @@ function Browse() {
   const searching = query !== '' && state !== 'trashed';
 
   const listing = useCachedPromise(
-    (typeFilter: string, stateFilter: BrowseState, tierFilter: TierFilter) =>
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- only the cache key needs it
+    (typeFilter: string, stateFilter: BrowseState, tierFilter: TierFilter, _shape: string) =>
       async (options: { cursor?: string }) => {
         const page = await listItems({
           type: typeFilter || undefined,
@@ -80,12 +85,19 @@ function Browse() {
           cursor: page.cursor ?? undefined,
         };
       },
-    [type, state, tier],
+    [type, state, tier, ROW_SHAPE],
     { execute: !searching, keepPreviousData: true, onError: () => undefined },
   );
 
   const search = useCachedPromise(
-    (q: string, typeFilter: string, stateFilter: BrowseState, tierFilter: TierFilter) =>
+    (
+      q: string,
+      typeFilter: string,
+      stateFilter: BrowseState,
+      tierFilter: TierFilter,
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- only the cache key needs it
+      _shape: string,
+    ) =>
       stateFilter === 'trashed'
         ? Promise.resolve([])
         : searchItems({
@@ -95,7 +107,7 @@ function Browse() {
             state: stateFilter,
             tier: tierFilter,
           }),
-    [query, type, state, tier],
+    [query, type, state, tier, ROW_SHAPE],
     { execute: searching, keepPreviousData: true, onError: () => undefined },
   );
 

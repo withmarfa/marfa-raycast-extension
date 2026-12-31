@@ -31,7 +31,7 @@ npm run dev         # development mode in Raycast
 npm run typecheck   # tsc, faster than a build for type errors
 npm run lint        # ray lint: ESLint, Prettier, and the store's manifest and icon checks
 npm test            # vitest run
-npm test -- test/notes.test.ts   # one test file
+npm test -- test/display.test.ts   # one test file
 npm run test:live   # live/: every server call against a throwaway server; see Testing
 npm run build       # ray build -o ./dist
 ```

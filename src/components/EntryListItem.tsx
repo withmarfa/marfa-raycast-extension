@@ -29,6 +29,7 @@ export function EntryListItem({
   const { item, metadata } = entry;
   const title = registry.titleOf(item);
   const body = registry.bodyOf(item);
+  const subtitle = registry.subtitleOf(item);
   const url = webUrl(item);
   const trashed = item.state === 'trashed';
 
@@ -76,8 +77,8 @@ export function EntryListItem({
     <List.Item
       id={item.id}
       title={title}
-      subtitle={showingDetail ? undefined : registry.subtitleOf(item)}
-      keywords={[...metadata.tags, ...registry.subtitleOf(item).split(/\s+/)]}
+      subtitle={showingDetail ? undefined : subtitle}
+      keywords={[...metadata.tags, ...(subtitle?.split(/\s+/) ?? [])]}
       icon={typeIcon(registry, item.type, trashed)}
       accessories={
         showingDetail
