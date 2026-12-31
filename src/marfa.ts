@@ -1,5 +1,6 @@
 import { getPreferenceValues } from '@raycast/api';
 import { createClient, type components, type MarfaClient } from '@withmarfa/client';
+import { withScheme } from './auth/issuer';
 import { pastedApiKey, signedInToken } from './auth/session-credential';
 import { describeFailure, MarfaRequestError, SetupError } from './failure';
 import { follow, newest, oncePerItem } from './pages';
@@ -52,7 +53,7 @@ function bearer(): string {
 }
 
 export function marfa(): MarfaClient {
-  const url = getPreferenceValues<Preferences>().apiUrl.trim();
+  const url = withScheme(getPreferenceValues<Preferences>().apiUrl);
   const key = bearer();
   if (cached?.url !== url || cached.key !== key) {
     let client: MarfaClient;
