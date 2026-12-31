@@ -12,7 +12,6 @@ import {
 import { useState } from 'react';
 import { showFailure } from '../feedback';
 import {
-  belongsToSignIn,
   type Caller,
   changedKeyFields,
   claimedSourcesInfo,
@@ -22,6 +21,7 @@ import {
   mapIsEditable,
   reachFromForm,
   SOURCE_MAX_LENGTH,
+  keyOwnerWords,
   keyRefusal,
   keyRequest,
   type KeyReach,
@@ -58,7 +58,7 @@ export async function showKeyRefusal(
   setErrors: (errors: Errors) => void = () => undefined,
   submittedSource?: string,
 ) {
-  const refusal = keyRefusal(error, submittedSource, caller.kind === 'sign-in');
+  const refusal = keyRefusal(caller, error, submittedSource);
   if (!refusal) {
     await showFailure(error, doing);
     return;
@@ -160,6 +160,7 @@ export function CreateKeyForm({ caller, onCreated }: { caller: Caller; onCreated
   const custom = preset === CUSTOM;
   const held = heldReach(caller);
   const chosen = options.find((option) => option.id === preset);
+  const owner = keyOwnerWords(caller);
 
   async function create(values: Form.Values) {
     const label = String(values.label ?? '').trim();
@@ -199,7 +200,7 @@ export function CreateKeyForm({ caller, onCreated }: { caller: Caller; onCreated
       onCreated();
       // Replaces the form, so going back from the new key lands on the list, not a used form.
       pop();
-      push(<KeyCreated label={created.label} secret={created.key} />);
+      push(<KeyCreated label={created.label} secret={created.key} owner={owner} />);
     } catch (error) {
       await toast.hide();
       await showKeyRefusal(error, 'Minting the key', caller, setErrors, source);
@@ -250,12 +251,7 @@ export function CreateKeyForm({ caller, onCreated }: { caller: Caller; onCreated
       {options.length === 0 && (
         <Form.Description text="Marfa didn’t say what your sign-in can reach, so enter what this key needs. Marfa refuses anything your sign-in doesn’t have." />
       )}
-      {belongsToSignIn(caller) && (
-        <Form.Description
-          title="Belongs To"
-          text="Your Raycast sign-in. If you reduce Raycast’s access below what this key has, Marfa revokes the key. When you disconnect Raycast, you can revoke it too. To make a key that doesn’t depend on Raycast, your sign-in needs the keys.manage permission."
-        />
-      )}
+      {owner && <Form.Description title="Belongs To" text={owner} />}
       {custom && (
         <ReachFields
           start={presetReach('content-write', caller)}
@@ -269,7 +265,7 @@ export function CreateKeyForm({ caller, onCreated }: { caller: Caller; onCreated
   );
 }
 
-function KeyCreated({ label, secret }: { label: string; secret: string }) {
+function KeyCreated({ label, secret, owner }: { label: string; secret: string; owner?: string }) {
   return (
     <Detail
       navigationTitle="Key Created"
@@ -279,6 +275,7 @@ function KeyCreated({ label, secret }: { label: string; secret: string }) {
         '```',
         secret,
         '```',
+        ...(owner ? [`**Belongs To:** ${owner}`] : []),
       ].join('\n\n')}
       actions={
         <ActionPanel>

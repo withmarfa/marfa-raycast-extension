@@ -153,7 +153,7 @@ Only what you gave it. The extension tells you which permission is missing when 
 
 ### What happens to a key I make while signed in?
 
-When your sign-in holds `keys.manage`, the key is yours and keeps working after you disconnect Raycast. Without `keys.manage`, the key belongs to the sign-in: Marfa revokes it if you reduce Raycast's access below what the key holds, and you can revoke it when you disconnect Raycast. The form says so when this applies.
+When your sign-in holds `keys.manage`, the key is yours and keeps working after you disconnect Raycast. Without `keys.manage`, the key belongs to the sign-in: Marfa revokes it if you reduce Raycast's access below what the key holds, and you can revoke it when you disconnect Raycast. The form says which applies.
 
 ### Which types can I capture?
 

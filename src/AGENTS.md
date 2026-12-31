@@ -60,7 +60,7 @@ Rules for the commands, views, widgets, and pure modules in `src/`. The root `AG
 
 - Manage Keys works only with a key or a sign-in that holds `keys.mint` or `keys.manage`. The server decides what each reaches: `keys.mint` the keys within its own reach, `keys.manage` every key, narrowing only. Never hide an action on a guess about that.
 - `Caller` in `keys.ts` is who asks: a pasted key, or a sign-in, which has no ID, label, or claimed sources. `reachOfScopes` works out what a sign-in holds from the scope stored with its tokens. It leaves out a scope it does not know, and an empty scope means unknown, never nothing.
-- A new key starts from what the caller holds and offers a sign-in no permission beyond it. Made by a sign-in that holds `keys.manage`, it is sent with `owner_key`, so it outlasts the sign-in; made by any other, the form says it belongs to the sign-in.
+- A new key starts from what the caller holds and offers a sign-in no permission beyond it. Made by a sign-in that holds `keys.manage`, it is sent with `owner_key`, so it outlasts the sign-in. For a sign-in, the form and Key Created say whose the key is (`keyOwnerWords`).
 - An edit sends only the fields that changed (`changedKeyFields`), because the server refuses a write naming a reach the writer lacks. A map the form's lines cannot show exactly is read-only (`mapIsEditable`), so the form never widens or narrows a key. A key's source never changes.
 - A key that holds `connectors.host` shows its permissions and never sends them: naming that permission on an update is refused, and leaving it out of the list would take it away.
 - Show a new key once, and warn before revoking the key Raycast uses.

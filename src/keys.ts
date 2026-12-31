@@ -117,7 +117,7 @@ export type Caller =
   { kind: 'key'; apiKey: ApiKey } | { kind: 'sign-in'; reach: KeyReach | undefined };
 
 const holds = (caller: Caller, permission: Permission): boolean =>
-  caller.kind === 'sign-in' && caller.reach?.permissions?.includes(permission) === true;
+  heldReach(caller).permissions?.includes(permission) === true;
 
 export function isOwnKey(caller: Caller, key: ApiKey): boolean {
   return caller.kind === 'key' && caller.apiKey.id === key.id;
@@ -151,10 +151,14 @@ export function cannotManageWords(caller: Caller): { title: string; description:
 
 // Marfa keeps a key made with `owner_key` when the app that made it is narrowed or disconnected, and
 // refuses the field from a sign-in without `keys.manage` (0.0.190).
-const makesOwnerKeys = (caller: Caller) => holds(caller, 'keys.manage');
+const makesOwnerKeys = (caller: Caller) =>
+  caller.kind === 'sign-in' && holds(caller, 'keys.manage');
 
-export function belongsToSignIn(caller: Caller): boolean {
-  return caller.kind === 'sign-in' && !makesOwnerKeys(caller);
+export function keyOwnerWords(caller: Caller): string | undefined {
+  if (caller.kind === 'key') return undefined;
+  return makesOwnerKeys(caller)
+    ? 'You, not your Raycast sign-in. The key keeps working after you disconnect Raycast, until you revoke it.'
+    : 'Your Raycast sign-in. If you reduce Raycast’s access below what this key has, Marfa revokes the key. When you disconnect Raycast, you can revoke it too. To make a key that doesn’t depend on Raycast, your sign-in needs the keys.manage permission.';
 }
 
 export function keyRequest<T extends object>(caller: Caller, named: T, reach: KeyReach) {
@@ -401,9 +405,9 @@ function refusalDetails(error: MarfaRequestError): Record<string, unknown> {
 export type KeyRefusalField = 'source' | 'sources' | 'permissions' | MapField;
 
 export function keyRefusal(
+  caller: Caller,
   error: unknown,
   submittedSource?: string,
-  signedIn = false,
 ): { field?: KeyRefusalField; message: string } | undefined {
   if (!(error instanceof MarfaRequestError)) return undefined;
   const details = refusalDetails(error);
@@ -414,11 +418,13 @@ export function keyRefusal(
     };
   }
   if (error.status === 403) {
-    if (details.required_scope === 'keys.mint') {
+    // A refused widening names the added permission even when the caller holds it (0.0.190).
+    if (details.required_scope === 'keys.mint' && !holds(caller, 'keys.mint')) {
       return {
-        message: signedIn
-          ? 'Your sign-in needs the keys.mint permission for this. To allow it, open Status and choose Review What Marfa Shares.'
-          : 'The API Key does not hold keys.mint, so it cannot manage keys',
+        message:
+          caller.kind === 'sign-in'
+            ? 'Your sign-in needs the keys.mint permission for this. To allow it, open Status and choose Review What Marfa Shares.'
+            : 'The API Key does not hold keys.mint, so it cannot manage keys',
       };
     }
     if (typeof details.required_scope === 'string') {
