@@ -74,11 +74,7 @@ export function buildRegistry(answered: readonly TypeDefinition[] | undefined): 
 
   function subtitleOf(item: NamedItem): string | undefined {
     const { name, preview } = item.display;
-    if (preview === null || preview === name) return undefined;
-    // The server leaves out the line a name came from, not a first line that repeats a title.
-    const titled = name !== null && item.properties[hint(item.type, 'title_field') ?? 'title'];
-    const repeats = titled === name && bodyOf(item).trim().split('\n', 1)[0]?.trim() === name;
-    return repeats && preview.startsWith(`${name} `) ? preview.slice(name.length + 1) : preview;
+    return preview === null || preview === name ? undefined : preview;
   }
 
   return {

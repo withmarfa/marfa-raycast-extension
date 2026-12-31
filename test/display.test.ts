@@ -67,18 +67,6 @@ describe('the registry names a row', () => {
     expect(registry.subtitleOf(named('core.bookmark', {}, 'Plan', 'Plan'))).toBeUndefined();
   });
 
-  it('leaves a first line that repeats a title out of the subtitle', () => {
-    const titled = { title: 'Groceries', body: 'Groceries\neggs' };
-    expect(registry.subtitleOf(named('core.note', titled, 'Groceries', 'Groceries eggs'))).toBe(
-      'eggs',
-    );
-    // Named by its first line, which the server left out: the second is the text's own.
-    const untitled = { body: 'Yes\nYes we can' };
-    expect(registry.subtitleOf(named('core.note', untitled, 'Yes', 'Yes we can'))).toBe(
-      'Yes we can',
-    );
-  });
-
   it('treats a type declared beneath the note as a note', () => {
     expect(registry.isNote('app.journal')).toBe(true);
     expect(registry.isNote('core.bookmark')).toBe(false);
