@@ -1,94 +1,277 @@
-import { describe, expect, it } from 'vitest';
-import { buildAuthorizeUrl } from '../src/auth/authorize-url';
-import { clientIsCurrent, REGISTRATION_EPOCH } from '../src/auth/client-record';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { Worker } from 'node:worker_threads';
+import { SignInInterruptedError, SignInMismatchError, SignInRefusedError } from '@withmarfa/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { serverOrigin } from '../src/auth/issuer';
 import {
   chooseScopes,
   decideReconsent,
   missingScopes,
   scopeCovers,
-  scopesGranted,
   WANTED_SCOPES,
 } from '../src/auth/scopes';
-import { interpretDiscovery } from '../src/auth/discovery-document';
-import { issuerMatches, normalizeServerUrl } from '../src/auth/issuer';
-import {
-  afterAuthorizeFailure,
-  afterExchangeFailure,
-  afterRefreshFailure,
-  REFRESH_STATE_MISSING,
-} from '../src/auth/recovery';
-import { buildRegistrationBody } from '../src/auth/registration-body';
-import { OAuthError, readTokenOutcome } from '../src/auth/token-response';
+import { askForConsentNextTime, signIn } from '../src/auth/sign-in';
+import { SetupError } from '../src/failure';
+import { fakeMarfa } from './fake-marfa';
+import { fakeRaycast, VERIFIER } from './fake-raycast';
 
-const authorizeBase = {
-  endpoint: 'https://marfa.example/oauth/authorize',
-  clientId: 'client-1',
-  redirectUri: 'https://raycast.com/redirect?packageName=marfa',
-  scope: 'content:read content:write',
-  codeChallenge: 'challenge-value',
-  state: 'state-value',
-};
+let marfa: Awaited<ReturnType<typeof fakeMarfa>>;
+let folder: string;
+let raycast: ReturnType<typeof fakeRaycast>;
+
+beforeEach(async () => {
+  marfa = await fakeMarfa();
+  folder = mkdtempSync(join(tmpdir(), 'marfa-raycast-'));
+  raycast = fakeRaycast(folder);
+});
+
+afterEach(() => {
+  marfa.close();
+  rmSync(folder, { recursive: true });
+});
+
+// What a sign-in from before `software_id` left behind, its access token expired or not.
+async function signedInBefore({ expiresIn }: { expiresIn: number }) {
+  marfa.clients.add('client-0');
+  await raycast.storage.setItem('marfa.token_issuer', marfa.issuer);
+  await raycast.storage.setItem('marfa.token_client_id', 'client-0');
+  await raycast.storage.setItem(`marfa.client_id:${marfa.issuer}`, 'client-0');
+  await raycast.storage.setItem(`marfa.discovery:${marfa.issuer}`, 'not a document');
+  await raycast.oauth.setTokens({
+    accessToken: 'access-0',
+    refreshToken: 'refresh-0',
+    expiresIn,
+    scope: 'offline_access content:read',
+  });
+}
+
+const heldNow = async () => (await raycast.oauth.getTokens())?.accessToken;
 
 describe('the server URL', () => {
-  it('treats a trailing slash and a missing scheme as the same issuer', () => {
-    expect(normalizeServerUrl('https://marfa.example/')).toBe('https://marfa.example');
-    expect(normalizeServerUrl('marfa.example')).toBe('https://marfa.example');
+  it('is one origin, whatever its case, scheme or trailing slash', () => {
+    expect(serverOrigin(' https://Marfa.example/ ')).toBe('https://marfa.example');
+    expect(serverOrigin('marfa.example')).toBe('https://marfa.example');
+    expect(serverOrigin('http://127.0.0.1:8602')).toBe('http://127.0.0.1:8602');
   });
 
-  it('reuses a token only when the stored issuer is this server', () => {
-    expect(issuerMatches('https://marfa.example/', 'https://marfa.example')).toBe(true);
-    expect(issuerMatches(undefined, 'https://marfa.example')).toBe(false);
-    expect(issuerMatches('https://other.example', 'https://marfa.example')).toBe(false);
+  it('is refused with a path, a query or nothing in it', () => {
+    for (const url of ['https://marfa.example/api', 'https://marfa.example/?a=1', ' ']) {
+      expect(() => serverOrigin(url)).toThrow(SetupError);
+    }
   });
 });
 
-describe('the authorization URL', () => {
-  const params = (url: string) => new URL(url).searchParams;
-
-  it('asks for consent only when the caller forces it', () => {
-    expect(params(buildAuthorizeUrl(authorizeBase)).has('prompt')).toBe(false);
-    expect(params(buildAuthorizeUrl({ ...authorizeBase, forceConsent: true })).get('prompt')).toBe(
-      'consent',
-    );
-  });
-
-  it('carries the PKCE challenge from the one request Raycast minted', () => {
-    const query = params(buildAuthorizeUrl(authorizeBase));
-    expect(query.get('code_challenge')).toBe('challenge-value');
-    expect(query.get('code_challenge_method')).toBe('S256');
-    expect(query.get('state')).toBe('state-value');
-    expect(query.get('redirect_uri')).toBe('https://raycast.com/redirect?packageName=marfa');
+describe('an approval', () => {
+  it('registers the app once and opens the browser with what Raycast made', async () => {
+    expect(await signIn(marfa.issuer, raycast)).toBe('access-1');
+    expect(marfa.registrations).toEqual([
+      {
+        client_name: 'Marfa for Raycast',
+        software_id: 'so.marfa.raycast',
+        redirect_uris: ['https://raycast.com/redirect?packageName=marfa'],
+        grant_types: ['authorization_code', 'refresh_token'],
+        token_endpoint_auth_method: 'none',
+        scope: 'offline_access content:read',
+      },
+    ]);
+    const [query] = raycast.opened;
     expect(query.get('client_id')).toBe('client-1');
-    expect(query.get('response_type')).toBe('code');
+    expect(query.get('state')).toBe('state-from-raycast');
+    expect(query.get('code_challenge')).toBe(
+      createHash('sha256').update(VERIFIER).digest('base64url'),
+    );
+    expect(query.has('prompt')).toBe(false);
+
+    expect(await signIn(marfa.issuer, raycast)).toBe('access-1');
+    expect(raycast.opened).toHaveLength(1);
+  });
+
+  it('keeps the client when it does not finish, until Marfa forgets the client', async () => {
+    raycast.browser = () => Promise.reject(new Error('closed'));
+    await expect(signIn(marfa.issuer, raycast)).rejects.toThrow('closed');
+    await expect(signIn(marfa.issuer, raycast)).rejects.toThrow('closed');
+    expect(raycast.opened.map((query) => query.get('client_id'))).toEqual(['client-1', 'client-1']);
+
+    marfa.clients.clear();
+    await expect(signIn(marfa.issuer, raycast)).rejects.toThrow('closed');
+    expect(raycast.opened[2].get('client_id')).toBe('client-2');
+  });
+
+  it('never opens the browser on metadata it cannot read now, kept copy or not', async () => {
+    await signIn(marfa.issuer, raycast);
+    await askForConsentNextTime(marfa.issuer, raycast);
+    marfa.instead.set('/.well-known/oauth-authorization-server', (response) =>
+      response.writeHead(404).end('<html>'),
+    );
+    await expect(signIn(marfa.issuer, raycast)).rejects.toThrow(SignInMismatchError);
+    expect(raycast.opened).toHaveLength(1);
+  });
+
+  it('asks for consent the owner is owed until one finishes', async () => {
+    await signedInBefore({ expiresIn: 3600 });
+    await askForConsentNextTime(marfa.issuer, raycast);
+    expect(await heldNow()).toBeUndefined();
+    raycast.browser = () => Promise.reject(new Error('closed'));
+    await expect(signIn(marfa.issuer, raycast)).rejects.toThrow('closed');
+    raycast.browser = () => Promise.resolve({ authorizationCode: 'code' });
+    const token = await signIn(marfa.issuer, raycast);
+    expect(raycast.opened.map((query) => query.get('prompt'))).toEqual(['consent', 'consent']);
+    expect(await signIn(marfa.issuer, raycast)).toBe(token);
+    expect(raycast.opened).toHaveLength(2);
+  });
+
+  it('keeps the tokens already held when Marfa refuses the code', async () => {
+    await signIn(marfa.issuer, raycast);
+    await raycast.storage.removeItem(`marfa.authorization_server:${marfa.issuer}`);
+    marfa.scopes.push('keys.mint');
+    marfa.instead.set('/token', (response) =>
+      response.writeHead(400, { 'X-Marfa-Contract': '0' }).end('{"error":"invalid_grant"}'),
+    );
+    await expect(signIn(marfa.issuer, raycast)).rejects.toThrow(SignInRefusedError);
+    expect(raycast.reconsents).toBe(1);
+    expect(await heldNow()).toBe('access-1');
   });
 });
 
-describe('registration', () => {
-  const body = buildRegistrationBody({
-    clientName: 'Marfa for Raycast',
-    redirectUri: 'https://raycast.com/redirect?packageName=marfa',
-    scope: 'content:read keys.mint',
+describe('a refresh', () => {
+  it('keeps an owner signed in from before the update, with the same client', async () => {
+    await signedInBefore({ expiresIn: 1 });
+    expect(await signIn(marfa.issuer, raycast)).toBe('access-1');
+    expect(await heldNow()).toBe('access-1');
+    expect(raycast.opened).toHaveLength(0);
+    expect(marfa.registrations).toHaveLength(0);
   });
 
-  it('registers a public client for the scope the sign-in will ask for', () => {
-    expect(body.scope).toBe('content:read keys.mint');
-    expect(body.token_endpoint_auth_method).toBe('none');
-    expect(body.grant_types).toEqual(['authorization_code', 'refresh_token']);
-    expect(body.redirect_uris).toEqual(['https://raycast.com/redirect?packageName=marfa']);
-  });
-
-  it('keeps a stored client only while its scope and epoch still match', () => {
-    const stored = {
-      clientId: 'c1',
-      issuer: 'https://marfa.example',
-      claimedScope: 'keys.mint content:read',
-      epoch: REGISTRATION_EPOCH,
+  it('signs in again when Marfa ended the sign-in, and registers again when it forgot the client', async () => {
+    await signIn(marfa.issuer, raycast);
+    const expire = async () => {
+      const tokens = await raycast.oauth.getTokens();
+      if (tokens) await raycast.oauth.setTokens({ ...tokens, expiresIn: 1 });
     };
-    expect(clientIsCurrent(stored, 'content:read keys.mint', REGISTRATION_EPOCH)).toBe(true);
-    expect(clientIsCurrent(stored, 'content:read', REGISTRATION_EPOCH)).toBe(false);
-    expect(
-      clientIsCurrent({ ...stored, epoch: 0 }, 'content:read keys.mint', REGISTRATION_EPOCH),
-    ).toBe(false);
+    await expire();
+    marfa.refreshTokens.clear();
+    await signIn(marfa.issuer, raycast);
+    await expire();
+    marfa.clients.clear();
+    await signIn(marfa.issuer, raycast);
+    expect(raycast.opened.map((query) => query.get('client_id'))).toEqual([
+      'client-1',
+      'client-1',
+      'client-2',
+    ]);
+  });
+
+  it('keeps the tokens through anything else, and opens no browser', async () => {
+    await signedInBefore({ expiresIn: 1 });
+    const metadata = '/.well-known/oauth-authorization-server';
+    marfa.instead.set(metadata, (response) =>
+      response.writeHead(302, { Location: 'https://portal.example' }).end(),
+    );
+    await expect(signIn(marfa.issuer, raycast)).rejects.toThrow(SignInMismatchError);
+    marfa.instead.set(metadata, (response) => response.destroy());
+    await expect(signIn(marfa.issuer, raycast)).rejects.toThrow(SignInInterruptedError);
+    marfa.instead.delete(metadata);
+    marfa.instead.set('/token', (response) => response.writeHead(200).end('<html>'));
+    await expect(signIn(marfa.issuer, raycast)).rejects.toThrow(SignInInterruptedError);
+    marfa.instead.set('/token', (response) =>
+      response.writeHead(429, { 'X-Marfa-Contract': '0' }).end('{"error":"rate_limited"}'),
+    );
+    await expect(signIn(marfa.issuer, raycast)).rejects.toThrow(SignInRefusedError);
+    expect(raycast.opened).toHaveLength(0);
+    expect(await heldNow()).toBe('access-0');
+
+    marfa.instead.clear();
+    expect(await signIn(marfa.issuer, raycast)).toBe('access-1');
+  });
+});
+
+describe('tokens that several commands share', () => {
+  const workers: Worker[] = [];
+  function run(holds = false) {
+    const worker = new Worker(new URL('./sign-in-worker.mts', import.meta.url), {
+      workerData: { issuer: marfa.issuer, folder, holds },
+    });
+    workers.push(worker);
+    return worker;
+  }
+
+  afterEach(async () => {
+    await Promise.all(workers.splice(0).map((worker) => worker.terminate()));
+  });
+
+  // Holds a refresh at the server until `release`, once it is under way.
+  async function refreshUnderWay() {
+    let release = () => {};
+    marfa.refreshGate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const refreshed = signIn(marfa.issuer, raycast);
+    await vi.waitFor(() => expect(marfa.refreshes).toBe(1));
+    return { release, refreshed };
+  }
+
+  it('are refreshed once by workers that need them at the same time', async () => {
+    await signedInBefore({ expiresIn: 1 });
+    const answers = await Promise.all(
+      [run(), run(), run()].map((worker) => once(worker, 'message')),
+    );
+    expect(answers).toEqual([['access-1'], ['access-1'], ['access-1']]);
+    expect(marfa.refreshes).toBe(1);
+  });
+
+  it('are not blocked by a worker that ends while it holds the lock', async () => {
+    await signedInBefore({ expiresIn: 1 });
+    const holder = run(true);
+    await once(holder, 'message');
+    const waiting = signIn(marfa.issuer, raycast);
+    // Long enough to be waiting for the lock.
+    await sleep(100);
+    expect(marfa.refreshes).toBe(0);
+    await holder.terminate();
+    expect(await waiting).toBe('access-1');
+  });
+
+  it.each(['the same server', 'another server'])(
+    'end as a new sign-in at %s left them, though a refresh finishes later',
+    async (where) => {
+      await signedInBefore({ expiresIn: 1 });
+      const { release, refreshed } = await refreshUnderWay();
+      const target = where === 'the same server' ? marfa : await fakeMarfa('-elsewhere');
+      await raycast.storage.setItem(`marfa.force_consent:${target.issuer}`, true);
+      const approved = signIn(target.issuer, raycast);
+      await vi.waitFor(() => expect(target.exchanges).toBe(1));
+      // Long enough for a save that waits for nothing.
+      await sleep(100);
+      release();
+      await refreshed;
+      const token = await approved;
+      expect(await heldNow()).toBe(token);
+      expect(await signIn(target.issuer, raycast)).toBe(token);
+      expect(raycast.opened).toHaveLength(1);
+      if (target !== marfa) target.close();
+    },
+  );
+
+  it('are used only at the server that gave them', async () => {
+    await signedInBefore({ expiresIn: 3600 });
+    const other = await fakeMarfa('-elsewhere');
+    expect(await signIn(other.issuer, raycast)).toBe('access-1-elsewhere');
+    other.close();
+  });
+
+  it('stay removed when a refresh finishes after consent was asked for again', async () => {
+    await signedInBefore({ expiresIn: 1 });
+    const { release, refreshed } = await refreshUnderWay();
+    const asked = askForConsentNextTime(marfa.issuer, raycast);
+    await sleep(100);
+    release();
+    await Promise.all([refreshed, asked]);
+    expect(await heldNow()).toBeUndefined();
   });
 });
 
@@ -97,7 +280,6 @@ describe('what a sign-in asks for', () => {
     expect(
       chooseScopes(['content:read', 'content:write', 'connectors.host', 'offline_access']),
     ).toEqual(['offline_access', 'content:read', 'content:write']);
-    expect(chooseScopes(undefined)).toEqual([...WANTED_SCOPES]);
     expect(WANTED_SCOPES).toContain('keys.manage');
     expect(chooseScopes(['connectors.host'])).toEqual([]);
     expect(chooseScopes([])).toEqual([]);
@@ -129,101 +311,5 @@ describe('what a sign-in asks for', () => {
         liveGranted: ['content:read'],
       }).reconsent,
     ).toBe(true);
-  });
-
-  it('reads a missing scope as the request that was granted', () => {
-    expect(scopesGranted({}, ['content:read'])).toEqual(['content:read']);
-    expect(scopesGranted({ scope: 'content:read' }, ['content:read', 'keys.mint'])).toEqual([
-      'content:read',
-    ]);
-  });
-});
-
-describe('a refused token', () => {
-  it('keeps the refusal code', () => {
-    const outcome = readTokenOutcome(400, {
-      error: 'invalid_client',
-      error_description: 'no such client',
-    });
-    expect(outcome.kind).toBe('refused');
-    if (outcome.kind !== 'refused') throw new Error('unreachable');
-    expect(outcome.error.code).toBe('invalid_client');
-    expect(outcome.error.message).toBe('The token endpoint refused the request.');
-    expect(outcome.error.message).not.toContain('no such client');
-    expect(afterExchangeFailure(outcome.error)).toBe('discard-client-then-reauthenticate');
-  });
-
-  it('reads a nested code, and a body that is not JSON', () => {
-    const nested = readTokenOutcome(400, {
-      error: { code: 'invalid_grant', message: 'secret-value' },
-    });
-    if (nested.kind !== 'refused') throw new Error('unreachable');
-    expect(nested.error.code).toBe('invalid_grant');
-    expect(nested.error.message).not.toContain('secret-value');
-    const echoed = readTokenOutcome(400, {
-      error: 'not_a_real_code',
-      error_description: 'secret-value',
-    });
-    if (echoed.kind !== 'refused') throw new Error('unreachable');
-    expect(echoed.error.code).toBe('invalid_request');
-    expect(echoed.error.message).not.toContain('secret-value');
-    const down = readTokenOutcome(502, 'gateway sadness');
-    if (down.kind !== 'refused') throw new Error('unreachable');
-    expect(down.error.code).toBe('server_error');
-  });
-
-  it('treats a success with no access token as a refusal', () => {
-    expect(readTokenOutcome(200, {}).kind).toBe('refused');
-    expect(
-      readTokenOutcome(200, { access_token: 'at', refresh_token: 'rt', expires_in: 3600 }),
-    ).toEqual({
-      kind: 'tokens',
-      accessToken: 'at',
-      refreshToken: 'rt',
-      expiresIn: 3600,
-      scope: undefined,
-    });
-  });
-
-  it('signs in again for a dead grant, and keeps a client the server merely failed to reach', () => {
-    expect(afterRefreshFailure(new OAuthError('invalid_grant', 'expired'))).toBe('reauthenticate');
-    expect(afterRefreshFailure(new OAuthError('invalid_client', 'gone'))).toBe(
-      'discard-client-then-reauthenticate',
-    );
-    expect(afterRefreshFailure(new Error(REFRESH_STATE_MISSING))).toBe('reauthenticate');
-    expect(afterRefreshFailure(new OAuthError('temporarily_unavailable', '503'))).toBe('surface');
-    expect(afterExchangeFailure(new OAuthError('invalid_grant', 'bad code'))).toBe('surface');
-    expect(afterAuthorizeFailure()).toBe('discard-client-then-reauthenticate');
-  });
-});
-
-describe('a discovery document', () => {
-  const issuer = 'https://marfa.example';
-  const doc = {
-    issuer,
-    authorization_endpoint: `${issuer}/oauth/authorize`,
-    token_endpoint: `${issuer}/oauth/token`,
-    registration_endpoint: `${issuer}/oauth/register`,
-    scopes_supported: ['content:read', 'connectors.host'],
-  };
-
-  it('ignores an endpoint that leaves HTTPS, and a document for another issuer', () => {
-    const downgraded = interpretDiscovery(
-      { ...doc, token_endpoint: 'http://marfa.example/oauth/token' },
-      issuer,
-    );
-    expect(downgraded.tokenEndpoint).toBe(`${issuer}/oauth/token`);
-    expect(downgraded.scopes).toEqual(['content:read']);
-    const other = interpretDiscovery(
-      {
-        ...doc,
-        issuer: 'https://evil.example',
-        token_endpoint: 'https://evil.example/oauth/token',
-      },
-      issuer,
-    );
-    expect(other.fromServer).toBe(false);
-    expect(other.tokenEndpoint).toBe(`${issuer}/oauth/token`);
-    expect(other.scopes).toEqual([...WANTED_SCOPES]);
   });
 });

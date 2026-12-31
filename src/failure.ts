@@ -1,4 +1,9 @@
-import { ContractMismatchError } from '@withmarfa/client';
+import {
+  ContractMismatchError,
+  SignInInterruptedError,
+  SignInMismatchError,
+  SignInRefusedError,
+} from '@withmarfa/client';
 
 export type FailureKind =
   | 'contract'
@@ -54,6 +59,26 @@ export const SETUP_KINDS: ReadonlySet<FailureKind> = new Set([
   'unauthorized',
 ]);
 
+const REDIRECTS: Failure = {
+  kind: 'setup',
+  title: 'The Server URL redirects',
+  message: 'Enter the address it redirects to, which may start with https.',
+};
+
+const UNREACHABLE: Failure = {
+  kind: 'unreachable',
+  title: 'Could not reach the server',
+  message:
+    'Nothing answered at the Server URL. Check that the server is running and the URL is right.',
+};
+
+const NOT_MARFA: Failure = {
+  kind: 'setup',
+  title: 'The Server URL is not a Marfa server',
+  message:
+    'Nothing at this address answers as Marfa. Enter the server’s own address, with no path.',
+};
+
 const COLLISION_CODES = new Set(['version_conflict', 'ancestor_unavailable']);
 
 export function describeFailure(error: unknown): Failure {
@@ -71,23 +96,35 @@ export function describeFailure(error: unknown): Failure {
     return { kind: 'setup', title: 'The preferences need a change', message: error.message };
   }
   if (error instanceof MarfaRequestError) return describeRefusal(error);
+  if (error instanceof SignInMismatchError) {
+    if (error.reason === 'redirected') return REDIRECTS;
+    if (!error.issuer) return NOT_MARFA;
+    return {
+      kind: 'setup',
+      title: 'The server signs in at another address',
+      message: `Enter ${error.issuer} as the Server URL.`,
+    };
+  }
+  if (error instanceof SignInInterruptedError) {
+    // With a cause, Marfa's own answer may have begun and then broken off.
+    if (error.status === undefined || error.cause !== undefined) return UNREACHABLE;
+    return {
+      ...UNREACHABLE,
+      message: `Something in front of the server answered ${String(error.status)} in its place. Check your network connection, then try again.`,
+    };
+  }
+  if (error instanceof SignInRefusedError) {
+    return {
+      kind: 'refused',
+      title: 'Marfa refused the sign-in',
+      message: `The server answered ${String(error.status)} ${error.code}. Run the command again to try once more.`,
+    };
+  }
   // Node's fetch reports every transport failure as this TypeError, the cause saying which. The
   // client refuses redirects, which surface as cause `unexpected redirect` (checked on Node 26).
   if (error instanceof TypeError && error.message === 'fetch failed') {
     const cause = error.cause instanceof Error ? error.cause.message : '';
-    if (cause === 'unexpected redirect') {
-      return {
-        kind: 'setup',
-        title: 'The Server URL redirects',
-        message: 'Enter the address it redirects to, which may start with https.',
-      };
-    }
-    return {
-      kind: 'unreachable',
-      title: 'Could not reach the server',
-      message:
-        'Nothing answered at the Server URL. Check that the server is running and the URL is right.',
-    };
+    return cause === 'unexpected redirect' ? REDIRECTS : UNREACHABLE;
   }
   return {
     kind: 'refused',
@@ -101,7 +138,8 @@ function describeRefusal(error: MarfaRequestError): Failure {
     return {
       kind: 'unauthorized',
       title: 'The server refused the API key',
-      message: 'Check the API Key in the extension preferences, or mint a new key for Raycast.',
+      message:
+        'Check the API Key in the extension preferences, or mint a new key for Raycast. If you signed in instead, open Status and choose Review What Marfa Shares.',
     };
   }
   if (error.status === 403) {
@@ -139,14 +177,7 @@ function describeRefusal(error: MarfaRequestError): Failure {
     };
   }
   // Any other 404 is no Marfa route, so the URL is wrong. The not-found codes above come first.
-  if (error.status === 404) {
-    return {
-      kind: 'setup',
-      title: 'The Server URL is not a Marfa server',
-      message:
-        'Nothing at this address answers as Marfa. Enter the server’s own address, with no path.',
-    };
-  }
+  if (error.status === 404) return NOT_MARFA;
   if (error.status >= 500 && error.code === 'unknown') {
     return {
       kind: 'refused',

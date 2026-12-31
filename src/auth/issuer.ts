@@ -1,16 +1,10 @@
-// A trailing slash or a missing scheme would otherwise be a second instance, with its own
-// registration and tokens.
-export function stripTrailingSlash(value: string): string {
-  return value.replace(/\/+$/, '');
-}
+import { SetupError } from '../failure';
 
-export function normalizeServerUrl(value: string): string {
-  const trimmed = value.trim();
-  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  return stripTrailingSlash(withScheme);
-}
-
-// A missing stored issuer is no match: the token cannot be tied to this server.
-export function issuerMatches(stored: string | undefined, issuer: string): boolean {
-  return typeof stored === 'string' && stripTrailingSlash(stored) === stripTrailingSlash(issuer);
+export function serverOrigin(serverUrl: string): string {
+  const trimmed = serverUrl.trim();
+  const url = URL.parse(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+  if (url?.href !== `${url?.origin}/`) {
+    throw new SetupError('The Server URL is the server’s own address, with no path.');
+  }
+  return url.origin;
 }
