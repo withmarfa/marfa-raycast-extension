@@ -1,15 +1,16 @@
 import { withAccessToken } from '@raycast/utils';
-import { authorize, pkceClient } from './marfa-oauth';
-import { pastedApiKey, rememberSignedIn } from './session-credential';
+import { describeFailure } from '../failure';
+import { authorize } from './marfa-oauth';
+import { pastedApiKey } from './session-credential';
 
 export function withMarfaAccessToken<T>(command: T): T {
-  const pasted = pastedApiKey();
   return withAccessToken({
-    authorize,
-    client: pkceClient,
-    personalAccessToken: pasted || undefined,
-    onAuthorize({ token }) {
-      rememberSignedIn(token);
-    },
+    // Raycast shows a view command that fails to sign in only the message of what was thrown.
+    authorize: () =>
+      authorize().catch((error: unknown) => {
+        const failure = describeFailure(error);
+        throw new Error(`${failure.title}. ${failure.message}`);
+      }),
+    personalAccessToken: pastedApiKey() || undefined,
   })(command as never) as T;
 }

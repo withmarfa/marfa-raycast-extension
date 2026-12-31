@@ -1,4 +1,9 @@
-import { ContractMismatchError } from '@withmarfa/client';
+import {
+  ContractMismatchError,
+  SignInInterruptedError,
+  SignInMismatchError,
+  SignInRefusedError,
+} from '@withmarfa/client';
 import { describe, expect, it } from 'vitest';
 import {
   conflictCurrent,
@@ -51,6 +56,33 @@ describe('a failure is sorted by what the person can do about it', () => {
     expect(describeFailure(new SetupError('The Server URL is not usable: Invalid URL.')).kind).toBe(
       'setup',
     );
+  });
+
+  it('a sign-in stopped by the wrong address says which address to enter', () => {
+    const elsewhere = new SignInMismatchError('another_issuer', 'https://marfa.example');
+    expect(describeFailure(elsewhere)).toMatchObject({
+      kind: 'setup',
+      message: 'Enter https://marfa.example as the Server URL.',
+    });
+    expect(describeFailure(new SignInMismatchError('redirected')).title).toBe(
+      'The Server URL redirects',
+    );
+    expect(describeFailure(new SignInMismatchError('not_authorization_server')).title).toBe(
+      'The Server URL is not a Marfa server',
+    );
+  });
+
+  it('a sign-in nobody answered is told apart from one Marfa refused', () => {
+    expect(describeFailure(new SignInInterruptedError(new Error('ETIMEDOUT'))).kind).toBe(
+      'unreachable',
+    );
+    const portal = describeFailure(new SignInInterruptedError(undefined, 511));
+    expect(portal.kind).toBe('unreachable');
+    expect(portal.message).toContain('511');
+    const refused = describeFailure(new SignInRefusedError(429, 'rate_limited', 'server text'));
+    expect(refused.kind).toBe('refused');
+    expect(refused.message).toContain('429 rate_limited');
+    expect(refused.message).not.toContain('server text');
   });
 
   it('a TypeError from anywhere else is not blamed on the preferences', () => {

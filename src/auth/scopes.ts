@@ -12,9 +12,7 @@ export const WANTED_SCOPES = [
   'keys.manage',
 ] as const;
 
-// A document that lists scopes is taken at its word, even when none of ours are on it.
-export function chooseScopes(supported: readonly string[] | undefined): string[] {
-  if (!supported) return [...WANTED_SCOPES];
+export function chooseScopes(supported: readonly string[]): string[] {
   const offered = new Set(supported);
   return WANTED_SCOPES.filter((scope) => offered.has(scope));
 }
@@ -69,10 +67,4 @@ export function decideReconsent(input: {
     sameScopes(input.record.granted, pair.granted);
   if (unchanged) return { reconsent: false, missing, remember: null };
   return { reconsent: true, missing, remember: null };
-}
-
-// An absent scope means the grant matches the request (RFC 6749 section 5.1).
-export function scopesGranted(body: { scope?: string }, requested: readonly string[]): string[] {
-  const reported = body.scope?.split(/\s+/).filter(Boolean);
-  return reported?.length ? reported : [...requested];
 }
