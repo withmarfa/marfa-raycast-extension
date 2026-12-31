@@ -12,22 +12,35 @@ import {
   Toast,
 } from '@raycast/api';
 import { usePromise } from '@raycast/utils';
+import { signedInScope } from './auth/marfa-oauth';
+import { pastedApiKey } from './auth/session-credential';
 import { withMarfaAccessToken } from './auth/with-marfa-access-token';
 import { KeyDetail } from './components/KeyDetail';
-import { CreateKeyForm, EditKeyForm } from './components/KeyForms';
+import { CreateKeyForm, EditKeyForm, showKeyRefusal } from './components/KeyForms';
 import { FailureEmptyView } from './components/FailureEmptyView';
+import { ReauthorizeAction } from './components/ReauthorizeAction';
 import { formatRelative } from './dates';
 import { showFailure } from './feedback';
-import { canManageKeys, keySummary } from './keys';
+import { readCaller } from './key-caller';
+import { cannotManageWords, isOwnKey, keysScreen, keySummary } from './keys';
 import { type ApiKey, currentKey, listKeys, revokeKey } from './marfa';
 
 const MINT_COMMAND =
   "marfa keys create --label raycast --source raycast-keys --type-permission '*=write' --metadata-permission '*=write' --edge-permission '*=write' --permission keys.mint --permission keys.manage";
 
+const FILTER_PLACEHOLDER = 'Filter keys by label or source';
+
 function ManageKeys() {
-  const self = usePromise(currentKey, [], { onError: () => undefined });
-  const allowed = self.data ? canManageKeys(self.data) : false;
-  const keys = usePromise(listKeys, [], { execute: allowed, onError: () => undefined });
+  const self = usePromise(
+    () => readCaller(Boolean(pastedApiKey()), { currentKey, grantedScope: signedInScope }),
+    [],
+    { onError: () => undefined },
+  );
+  const caller = self.data;
+  const keys = usePromise(listKeys, [], {
+    execute: caller !== undefined && keysScreen(caller) === 'list',
+    onError: () => undefined,
+  });
 
   if (self.error) {
     return (
@@ -36,15 +49,22 @@ function ManageKeys() {
       </List>
     );
   }
-  if (self.data && !allowed) {
+  if (!caller) {
+    return (
+      <List isLoading={self.isLoading} searchBarPlaceholder={FILTER_PLACEHOLDER}>
+        <List.EmptyView icon={Icon.CircleProgress} title="Loading" />
+      </List>
+    );
+  }
+  if (keysScreen(caller, keys.error) === 'cannot-manage') {
     return (
       <List>
         <List.EmptyView
           icon={{ source: Icon.Lock, tintColor: Color.Yellow }}
-          title="This key cannot manage keys"
-          description={`Manage Keys needs the keys.mint or keys.manage permission, which the API Key “${self.data.label}” holds neither of. Mint a key that holds them with the CLI and put it in the extension preferences.`}
+          {...cannotManageWords(caller)}
           actions={
             <ActionPanel>
+              {caller.kind === 'sign-in' && <ReauthorizeAction />}
               <Action.CopyToClipboard title="Copy the Mint Command" content={MINT_COMMAND} />
               <Action
                 title="Open Extension Preferences"
@@ -62,18 +82,17 @@ function ManageKeys() {
     keys.revalidate();
     self.revalidate();
   };
-  const creator = self.data;
-  const createAction = creator && (
+  const createAction = (
     <Action.Push
       title="Create Key"
       icon={Icon.Plus}
       shortcut={Keyboard.Shortcut.Common.New}
-      target={<CreateKeyForm creator={creator} onCreated={refresh} />}
+      target={<CreateKeyForm caller={caller} onCreated={refresh} />}
     />
   );
 
-  async function revoke(key: ApiKey): Promise<boolean> {
-    const own = key.id === creator?.id;
+  const revoke = async (key: ApiKey): Promise<boolean> => {
+    const own = isOwnKey(caller, key);
     const confirmed = await confirmAlert({
       title: `Revoke “${key.label}”?`,
       message: own
@@ -102,17 +121,18 @@ function ManageKeys() {
       }
       return true;
     } catch (error) {
-      await showFailure(error, 'Revoking the key');
+      if (caller.kind === 'sign-in') {
+        await showKeyRefusal(error, 'Revoking the key', caller);
+      } else {
+        await showFailure(error, 'Revoking the key');
+      }
       refresh();
       return false;
     }
-  }
+  };
 
   return (
-    <List
-      isLoading={self.isLoading || keys.isLoading}
-      searchBarPlaceholder="Filter keys by label or source"
-    >
+    <List isLoading={self.isLoading || keys.isLoading} searchBarPlaceholder={FILTER_PLACEHOLDER}>
       {keys.error ? (
         <FailureEmptyView error={keys.error} onRetry={refresh} />
       ) : !keys.data ? (
@@ -125,7 +145,7 @@ function ManageKeys() {
         />
       )}
       {(keys.data ?? []).map((key) => {
-        const own = key.id === creator?.id;
+        const own = isOwnKey(caller, key);
         return (
           <List.Item
             key={key.id}
@@ -152,6 +172,7 @@ function ManageKeys() {
                   target={
                     <KeyDetail
                       apiKey={key}
+                      caller={caller}
                       own={own}
                       onChanged={refresh}
                       onRevoke={() => revoke(key)}
@@ -162,7 +183,7 @@ function ManageKeys() {
                   title="Edit Key"
                   icon={Icon.Pencil}
                   shortcut={Keyboard.Shortcut.Common.Edit}
-                  target={<EditKeyForm apiKey={key} onSaved={refresh} />}
+                  target={<EditKeyForm apiKey={key} caller={caller} onSaved={refresh} />}
                 />
                 {createAction}
                 <ActionPanel.Section>

@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { MarfaRequestError } from '../src/failure';
 import {
+  belongsToSignIn,
+  type Caller,
   canManageKeys,
   changedKeyFields,
   formatMap,
+  isOwnKey,
   isReservedSource,
+  type KeyReach,
   keyRefusal,
+  keyRequest,
+  keysScreen,
   mapIsEditable,
   reachFromForm,
   keySummary,
@@ -16,7 +22,9 @@ import {
   hostPermissionsAreFixed,
   permissionsForEdit,
   permissionsForWrite,
+  offeredPermissions,
   presetReach,
+  presets,
 } from '../src/keys';
 import type { ApiKey } from '../src/marfa';
 
@@ -64,6 +72,9 @@ const FULL = key({
   profile_permissions: { '*': 'write' },
 });
 
+const asKey = (apiKey: ApiKey): Caller => ({ kind: 'key', apiKey });
+const asSignIn = (reach?: KeyReach): Caller => ({ kind: 'sign-in', reach });
+
 describe('who may manage keys', () => {
   it('a key holding keys.mint or keys.manage', () => {
     expect(canManageKeys(FULL)).toBe(true);
@@ -77,7 +88,7 @@ describe('who may manage keys', () => {
 
 describe('the presets', () => {
   it('everything names no map, so the new key copies its creator', () => {
-    expect(presetReach('everything', FULL)).toEqual({});
+    expect(presetReach('everything', asKey(FULL))).toEqual({});
   });
 
   it('content copies the creator’s item, tag and edge maps, with no permission and no claim', () => {
@@ -88,7 +99,7 @@ describe('the presets', () => {
       profile_permissions: { email: 'read' },
       permissions: ['keys.mint'],
     });
-    expect(presetReach('content-write', narrow)).toEqual({
+    expect(presetReach('content-write', asKey(narrow))).toEqual({
       permissions: [],
       sources: [],
       type_permissions: { 'core.note': 'write', 'core.task': 'read', 'app.secret': 'none' },
@@ -98,7 +109,7 @@ describe('the presets', () => {
   });
 
   it('read only narrows every write to read and keeps a denial', () => {
-    expect(presetReach('content-read', FULL)).toEqual({
+    expect(presetReach('content-read', asKey(FULL))).toEqual({
       permissions: [],
       sources: [],
       type_permissions: { '*': 'read' },
@@ -113,8 +124,8 @@ describe('the presets', () => {
   });
 
   it('from a key holding no map, content reaches nothing', () => {
-    expect(presetReach('content-write', key()).type_permissions).toEqual({});
-    expect(presetReach('content-read', key()).edge_permissions).toEqual({});
+    expect(presetReach('content-write', asKey(key())).type_permissions).toEqual({});
+    expect(presetReach('content-read', asKey(key())).edge_permissions).toEqual({});
   });
 });
 
@@ -423,5 +434,96 @@ describe('a refused key write, at the edges', () => {
     expect(keyRefusal(body(403, { required_scope: 'items.purge', source: 'x' }))?.field).toBe(
       'permissions',
     );
+  });
+});
+
+describe('a sign-in in place of a key', () => {
+  const HELD: KeyReach = {
+    type_permissions: { '*': 'write', 'system.*': 'none', 'app.*': 'none' },
+    metadata_permissions: { '*': 'write', types: 'read' },
+    edge_permissions: { '*': 'write' },
+    extension_permissions: {},
+    profile_permissions: { email: 'read' },
+    permissions: ['items.purge', 'keys.mint', 'keys.manage'],
+  };
+  const holding = (...permissions: NonNullable<KeyReach['permissions']>) =>
+    asSignIn({ ...HELD, permissions });
+  const form = { label: 'n8n', source: 'n8n', default_tier: 'library' as const };
+  const refused = (scope: string) =>
+    new MarfaRequestError(403, {
+      error: { code: 'forbidden', message: 'refused', details: { required_scope: scope } },
+    });
+
+  it('lists keys with either permission, and asks the server when the grant is unknown', () => {
+    expect(keysScreen(holding('keys.mint'))).toBe('list');
+    expect(keysScreen(holding('keys.manage'))).toBe('list');
+    expect(keysScreen(holding('items.purge'))).toBe('cannot-manage');
+    expect(keysScreen(asSignIn())).toBe('list');
+    expect(keysScreen(asSignIn(), refused('keys.mint'))).toBe('cannot-manage');
+    expect(keysScreen(holding('keys.mint'), refused('keys.mint'))).toBe('cannot-manage');
+    expect(keysScreen(asSignIn(), new MarfaRequestError(401, {}))).toBe('list');
+  });
+
+  it('leaves a pasted key’s screens as they are', () => {
+    expect(keysScreen(asKey(FULL))).toBe('list');
+    expect(keysScreen(asKey(key()))).toBe('cannot-manage');
+    expect(keysScreen(asKey(FULL), refused('keys.mint'))).toBe('list');
+  });
+
+  it('is no key in the list', () => {
+    expect(isOwnKey(holding('keys.manage'), key())).toBe(false);
+    expect(isOwnKey(asKey(key()), key())).toBe(true);
+    expect(isOwnKey(asKey(key()), key({ id: 'k2' }))).toBe(false);
+  });
+
+  it('starts a new key from what it holds, naming every family', () => {
+    expect(presetReach('everything', asSignIn(HELD))).toEqual({ ...HELD, sources: [] });
+    expect(presetReach('content-read', asSignIn(HELD))).toEqual({
+      type_permissions: { '*': 'read', 'system.*': 'none', 'app.*': 'none' },
+      metadata_permissions: { '*': 'read', types: 'read' },
+      edge_permissions: { '*': 'read' },
+      permissions: [],
+      sources: [],
+    });
+  });
+
+  it('offers only the permissions it holds, and a pasted key all of them', () => {
+    const names = (caller: Caller) => offeredPermissions(caller).map(({ name }) => name);
+    expect(names(holding('keys.mint', 'items.purge')).sort()).toEqual(['items.purge', 'keys.mint']);
+    expect(names(asSignIn())).toEqual([]);
+    expect(names(asKey(key()))).toHaveLength(14);
+  });
+
+  it('offers no preset when what it holds is unknown', () => {
+    expect(presets(asSignIn())).toEqual([]);
+    expect(presets(asSignIn(HELD)).map(({ id }) => id)).toEqual(
+      presets(asKey(FULL)).map(({ id }) => id),
+    );
+  });
+
+  it('never calls itself a key', () => {
+    for (const { title, says } of presets(asSignIn(HELD))) {
+      expect(`${title} ${says}`).not.toMatch(/this key/i);
+    }
+    expect(keyRefusal(refused('keys.mint'), undefined, true)?.message).not.toMatch(/API key/i);
+  });
+
+  it('makes a key that outlasts it only when it holds keys.manage', () => {
+    const reach = { permissions: [] };
+    expect(keyRequest(holding('keys.mint', 'keys.manage'), form, reach)).toEqual({
+      ...form,
+      ...reach,
+      owner_key: true,
+    });
+    for (const caller of [holding('keys.mint'), asSignIn()]) {
+      expect(keyRequest(caller, form, reach)).toEqual({ ...form, ...reach });
+      expect(belongsToSignIn(caller)).toBe(true);
+    }
+    expect(belongsToSignIn(holding('keys.manage'))).toBe(false);
+  });
+
+  it('sends for a pasted key only what the form holds', () => {
+    expect(keyRequest(asKey(FULL), form, {})).toEqual(form);
+    expect(belongsToSignIn(asKey(FULL))).toBe(false);
   });
 });

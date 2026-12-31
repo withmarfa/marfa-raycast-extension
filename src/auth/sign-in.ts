@@ -55,6 +55,15 @@ export async function askForConsentNextTime(
   await withTokenLock(lockFile, () => oauth.removeTokens());
 }
 
+// Empty when the token answer named no scope.
+export async function grantedScope(
+  issuer: string,
+  { oauth, storage }: Pick<Raycast, 'oauth' | 'storage'>,
+): Promise<string> {
+  const tokens = await oauth.getTokens();
+  return (await storage.getItem(TOKEN_ISSUER)) === issuer ? (tokens?.scope ?? '') : '';
+}
+
 async function heldTokens(
   issuer: string,
   { oauth, storage }: Raycast,

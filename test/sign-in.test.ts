@@ -15,7 +15,7 @@ import {
   scopeCovers,
   WANTED_SCOPES,
 } from '../src/auth/scopes';
-import { askForConsentNextTime, signIn } from '../src/auth/sign-in';
+import { askForConsentNextTime, grantedScope, signIn } from '../src/auth/sign-in';
 import { SetupError } from '../src/failure';
 import { fakeMarfa } from './fake-marfa';
 import { fakeRaycast, VERIFIER } from './fake-raycast';
@@ -135,6 +135,17 @@ describe('an approval', () => {
     await expect(signIn(marfa.issuer, raycast)).rejects.toThrow(SignInRefusedError);
     expect(raycast.reconsents).toBe(1);
     expect(await heldNow()).toBe('access-1');
+  });
+});
+
+describe('the granted scope', () => {
+  it('is what the stored tokens carry, and empty when nothing says', async () => {
+    expect(await grantedScope(marfa.issuer, raycast)).toBe('');
+    await signedInBefore({ expiresIn: 3600 });
+    expect(await grantedScope(marfa.issuer, raycast)).toBe('offline_access content:read');
+    expect(await grantedScope('https://elsewhere.example', raycast)).toBe('');
+    await raycast.oauth.setTokens({ accessToken: 'access-0' });
+    expect(await grantedScope(marfa.issuer, raycast)).toBe('');
   });
 });
 

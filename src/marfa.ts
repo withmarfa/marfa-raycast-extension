@@ -416,7 +416,7 @@ export type KeyBody = Omit<
 >;
 
 export async function createKey(
-  body: Partial<KeyBody> & { label: string; source: string },
+  body: Partial<KeyBody> & { label: string; source: string; owner_key?: boolean },
 ): Promise<ApiKey & { key: string }> {
   return answer(marfa().POST('/keys', { body })) as Promise<ApiKey & { key: string }>;
 }

@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Detail, Icon, Keyboard, useNavigation } from '@raycast/api';
 import { formatRelative, formatWhen } from '../dates';
-import { keySummary, MAPS } from '../keys';
+import { type Caller, keySummary, MAPS } from '../keys';
 import type { ApiKey } from '../marfa';
 import { EditKeyForm } from './KeyForms';
 
@@ -18,11 +18,13 @@ function mapMarkdown(title: string, map: Record<string, string> | undefined): st
 
 export function KeyDetail({
   apiKey,
+  caller,
   own,
   onChanged,
   onRevoke,
 }: {
   apiKey: ApiKey;
+  caller: Caller;
   own: boolean;
   onChanged: () => void;
   onRevoke?: () => Promise<boolean>;
@@ -107,6 +109,7 @@ export function KeyDetail({
             target={
               <EditKeyForm
                 apiKey={apiKey}
+                caller={caller}
                 onSaved={() => {
                   // The form pops itself after this; this pop drops the stale detail too.
                   onChanged();

@@ -12,23 +12,29 @@ import {
 import { useState } from 'react';
 import { showFailure } from '../feedback';
 import {
+  belongsToSignIn,
+  type Caller,
   changedKeyFields,
+  claimedSourcesInfo,
   formatMap,
+  heldReach,
   isReservedSource,
   mapIsEditable,
   reachFromForm,
   SOURCE_MAX_LENGTH,
   keyRefusal,
+  keyRequest,
   type KeyReach,
   type MapField,
   MAPS,
   GRANTABLE_PERMISSIONS,
   hostPermissionsAreFixed,
+  offeredPermissions,
   permissionsForEdit,
   permissionsForWrite,
   type PresetId,
   presetReach,
-  PRESETS,
+  presets,
 } from '../keys';
 import { type ApiKey, createKey, type KeyBody, type Tier, updateKey } from '../marfa';
 
@@ -45,13 +51,14 @@ function describeReach(reach: KeyReach): string {
   return parts.join('\n');
 }
 
-async function showKeyRefusal(
+export async function showKeyRefusal(
   error: unknown,
   doing: string,
-  setErrors: (errors: Errors) => void,
+  caller: Caller,
+  setErrors: (errors: Errors) => void = () => undefined,
   submittedSource?: string,
 ) {
-  const refusal = keyRefusal(error, submittedSource);
+  const refusal = keyRefusal(error, submittedSource, caller.kind === 'sign-in');
   if (!refusal) {
     await showFailure(error, doing);
     return;
@@ -66,10 +73,14 @@ async function showKeyRefusal(
 
 function ReachFields({
   start,
+  permissions,
+  sourcesInfo,
   errors,
   onEdit,
 }: {
   start: KeyReach;
+  permissions: typeof GRANTABLE_PERMISSIONS;
+  sourcesInfo: string;
   errors: Errors;
   onEdit: (field: string) => void;
 }) {
@@ -89,7 +100,7 @@ function ReachFields({
           error={errors.permissions}
           onChange={() => onEdit('permissions')}
         >
-          {GRANTABLE_PERMISSIONS.map((permission) => (
+          {permissions.map((permission) => (
             <Form.TagPicker.Item
               key={permission.name}
               value={permission.name}
@@ -122,7 +133,7 @@ function ReachFields({
         id="sources"
         title="Also Writes As"
         placeholder="another-source"
-        info="Comma-separated sources a write by this key may name besides its own. This key can grant only its own source and those it claims."
+        info={sourcesInfo}
         defaultValue={(start.sources ?? []).join(', ')}
         error={errors.sources}
         onChange={() => onEdit('sources')}
@@ -140,13 +151,15 @@ function TierField({ value }: { value?: Tier }) {
   );
 }
 
-export function CreateKeyForm({ creator, onCreated }: { creator: ApiKey; onCreated: () => void }) {
+export function CreateKeyForm({ caller, onCreated }: { caller: Caller; onCreated: () => void }) {
   const { pop, push } = useNavigation();
-  const [preset, setPreset] = useState<string>('content-write');
+  const options = presets(caller);
+  const [preset, setPreset] = useState<string>(options.length > 0 ? 'content-write' : CUSTOM);
   const [errors, setErrors] = useState<Errors>({});
   const clear = (field: string) => setErrors((current) => ({ ...current, [field]: undefined }));
   const custom = preset === CUSTOM;
-  const chosen = PRESETS.find((option) => option.id === preset);
+  const held = heldReach(caller);
+  const chosen = options.find((option) => option.id === preset);
 
   async function create(values: Form.Values) {
     const label = String(values.label ?? '').trim();
@@ -167,7 +180,7 @@ export function CreateKeyForm({ creator, onCreated }: { creator: ApiKey; onCreat
         found.sources = 'A key writes as its own source already; claim only others';
       }
     } else {
-      reach = presetReach(preset as PresetId, creator);
+      reach = presetReach(preset as PresetId, caller);
     }
     if (Object.values(found).some(Boolean)) {
       setErrors(found);
@@ -176,12 +189,12 @@ export function CreateKeyForm({ creator, onCreated }: { creator: ApiKey; onCreat
 
     const toast = await showToast({ style: Toast.Style.Animated, title: 'Minting' });
     try {
-      const created = await createKey({
-        label,
-        source,
-        default_tier: values.default_tier === 'feed' ? 'feed' : 'library',
-        ...(reach as Partial<KeyBody>),
-      });
+      const tier: Tier = values.default_tier === 'feed' ? 'feed' : 'library';
+      const created = await createKey(
+        keyRequest(caller, { label, source, default_tier: tier }, reach) as Parameters<
+          typeof createKey
+        >[0],
+      );
       await toast.hide();
       onCreated();
       // Replaces the form, so going back from the new key lands on the list, not a used form.
@@ -189,7 +202,7 @@ export function CreateKeyForm({ creator, onCreated }: { creator: ApiKey; onCreat
       push(<KeyCreated label={created.label} secret={created.key} />);
     } catch (error) {
       await toast.hide();
-      await showKeyRefusal(error, 'Minting the key', setErrors, source);
+      await showKeyRefusal(error, 'Minting the key', caller, setErrors, source);
     }
   }
 
@@ -219,7 +232,7 @@ export function CreateKeyForm({ creator, onCreated }: { creator: ApiKey; onCreat
       />
       <TierField />
       <Form.Dropdown id="preset" title="Reach" value={preset} onChange={setPreset}>
-        {PRESETS.map((option) => (
+        {options.map((option) => (
           <Form.Dropdown.Item key={option.id} value={option.id} title={option.title} />
         ))}
         <Form.Dropdown.Item value={CUSTOM} title="Custom" />
@@ -229,13 +242,28 @@ export function CreateKeyForm({ creator, onCreated }: { creator: ApiKey; onCreat
           title="Holds"
           text={
             chosen.id === 'everything'
-              ? `${chosen.says}\n\n${describeReach(creator as KeyReach)}${(creator.sources ?? []).length > 0 ? `\nAlso writes as: ${(creator.sources ?? []).join(', ')}` : ''}`
-              : `${chosen.says}\n\n${describeReach(presetReach(chosen.id, creator))}`
+              ? `${chosen.says}\n\n${describeReach(held)}${(held.sources ?? []).length > 0 ? `\nAlso writes as: ${(held.sources ?? []).join(', ')}` : ''}`
+              : `${chosen.says}\n\n${describeReach(presetReach(chosen.id, caller))}`
           }
         />
       )}
+      {options.length === 0 && (
+        <Form.Description text="Marfa didn’t say what your sign-in can reach, so enter what this key needs. Marfa refuses anything your sign-in doesn’t have." />
+      )}
+      {belongsToSignIn(caller) && (
+        <Form.Description
+          title="Belongs To"
+          text="Your Raycast sign-in. If you reduce Raycast’s access below what this key has, Marfa revokes the key. When you disconnect Raycast, you can revoke it too. To make a key that doesn’t depend on Raycast, your sign-in needs the keys.manage permission."
+        />
+      )}
       {custom && (
-        <ReachFields start={presetReach('content-write', creator)} errors={errors} onEdit={clear} />
+        <ReachFields
+          start={presetReach('content-write', caller)}
+          permissions={offeredPermissions(caller)}
+          sourcesInfo={claimedSourcesInfo(caller)}
+          errors={errors}
+          onEdit={clear}
+        />
       )}
     </Form>
   );
@@ -262,7 +290,15 @@ function KeyCreated({ label, secret }: { label: string; secret: string }) {
   );
 }
 
-export function EditKeyForm({ apiKey, onSaved }: { apiKey: ApiKey; onSaved: () => void }) {
+export function EditKeyForm({
+  apiKey,
+  caller,
+  onSaved,
+}: {
+  apiKey: ApiKey;
+  caller: Caller;
+  onSaved: () => void;
+}) {
   const { pop } = useNavigation();
   const [errors, setErrors] = useState<Errors>({});
   const clear = (field: string) => setErrors((current) => ({ ...current, [field]: undefined }));
@@ -310,7 +346,7 @@ export function EditKeyForm({ apiKey, onSaved }: { apiKey: ApiKey; onSaved: () =
       pop();
     } catch (error) {
       await toast.hide();
-      await showKeyRefusal(error, 'Saving the key', setErrors);
+      await showKeyRefusal(error, 'Saving the key', caller, setErrors);
     }
   }
 
@@ -332,7 +368,13 @@ export function EditKeyForm({ apiKey, onSaved }: { apiKey: ApiKey; onSaved: () =
       />
       <Form.Description title="Source" text={`${apiKey.source}, fixed for good`} />
       <TierField value={apiKey.default_tier} />
-      <ReachFields start={apiKey as KeyReach} errors={errors} onEdit={clear} />
+      <ReachFields
+        start={apiKey as KeyReach}
+        permissions={GRANTABLE_PERMISSIONS}
+        sourcesInfo={claimedSourcesInfo(caller)}
+        errors={errors}
+        onEdit={clear}
+      />
     </Form>
   );
 }
